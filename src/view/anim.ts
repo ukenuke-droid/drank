@@ -95,3 +95,8 @@ export class Spring {
     return true;
   }
 }
+
+/** prefers-reduced-motion (§10). Read live, so changing the iPhone setting applies at once. */
+export function reducedMotion(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+}

@@ -50,6 +50,8 @@ export class Mascot {
   private headTopTransform = '';
   private readonly spring = new Spring(0, MASCOT.spring);
   private readonly reducedMotion: boolean;
+  /** 1, or 0.5 with prefers-reduced-motion (smaller boing and head shake, §10). */
+  private readonly motion: number;
 
   private fillTarget = 0;
   private geo: BodyGeometry = bodyGeometry(0);
@@ -77,6 +79,7 @@ export class Mascot {
     const uid = `mascot${nextUid++}`;
     this.reducedMotion =
       typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.motion = this.reducedMotion ? 0.5 : 1;
 
     this.el = document.createElementNS(SVG_NS, 'svg');
     this.el.setAttribute('viewBox', `0 0 ${MASCOT.viewBox} ${MASCOT.viewBox}`);
@@ -265,12 +268,32 @@ export class Mascot {
       this.raf = 0;
       return;
     }
+    // Performance (§6.3, M8): when only the slow breathing is moving, ~30 fps is plenty and
+    // halves the work while he just stands there; anything lively runs every frame.
+    if (this.calm(now) && now - this.last < MASCOT.calmFrameMs) {
+      this.raf = requestAnimationFrame(this.frame);
+      return;
+    }
     const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     if (this.spring.step(dt)) this.dirty = true;
     this.render(now, dt);
     this.raf = requestAnimationFrame(this.frame);
   };
+
+  /** Nothing but breathing and the head bob is moving right now. */
+  private calm(now: number): boolean {
+    const recent = Math.max(this.pokeAt, this.flapAt, this.shakeAt, this.wobbleAt, this.boingAt);
+    return (
+      !this.dirty &&
+      this.spring.atRest &&
+      !this.drinking &&
+      !this.boingPending &&
+      this.swayAmp === 0 &&
+      this.fillTarget < 1 &&
+      now - recent > 2500
+    );
+  }
 
   private render(now: number, dt = 0): void {
     const M = MASCOT;
@@ -282,7 +305,7 @@ export class Mascot {
     const bp = (now - this.boingAt) / M.boingMs;
     const boinging = bp >= 0 && bp < 1;
     const buttonScale = boinging
-      ? 1 + M.boingAmp * Math.exp(-4 * bp) * Math.sin(bp * Math.PI * 2.5) * (1 - bp)
+      ? 1 + M.boingAmp * this.motion * Math.exp(-4 * bp) * Math.sin(bp * Math.PI * 2.5) * (1 - bp)
       : 1;
     if (this.dirty || boinging || bp < 1.2) {
       this.geo = bodyGeometry(this.spring.value);
@@ -316,7 +339,7 @@ export class Mascot {
 
     // Refusal head shake: a few quick turns that die away, pivoting under the chin.
     const sp = (now - this.shakeAt) / ANIM.refuseMs;
-    const shake = sp >= 0 && sp < 1 ? M.refuseDeg * Math.sin(sp * TAU * 2) * (1 - sp) : 0;
+    const shake = sp >= 0 && sp < 1 ? M.refuseDeg * this.motion * Math.sin(sp * TAU * 2) * (1 - sp) : 0;
 
     this.headPos.setAttribute(
       'transform',

@@ -6,7 +6,51 @@ Updated at the end of every milestone. Read this together with `PROJECT.md`.
 - **Live:** https://ukenuke-droid.github.io/drank/
 - **Deploy:** every push to `main` runs `.github/workflows/deploy.yml` (npm ci → npm test → npm run build → GitHub Pages). Pages source is set to "GitHub Actions".
 
-## Current status: M7 done (pending the iPhone check below). Next: M8 (polish).
+## Current status: M8 done — version 1.0.0, every milestone (M0–M8) built. What's left is Lukas's final iPhone check below.
+
+## M8 — Polish
+
+### What was built
+- **Sound effects** (`src/audio/sfx.ts`, all Web Audio, numbers in `config.ts` `SFX`): **pour** (soft band-passed noise trickle for the stream's length, pitch rising as the target bottle fills, plus one little bubble "bloop" per unit), **glug** when he drinks (1–3 round, low-passed sine bloops chirping up, each a touch higher — cute, nothing bodily), **bottle-complete pop** (short sine pop + two tiny chime notes), **win jingle** (C–E–G–C arpeggio into a held C major chord, ~0.9 s, soft bell tones), and the M5 **boing** (only tuned: gain 0.16 → 0.14 and now goes through the shared output). Every sound goes through one gentle compressor so overlaps never clip. The game calls them only when Settings → Sound effects is on (`game.ts` `sfx()`); before the first touch, or with no audio at all, every function silently does nothing, and every sound has a visual twin (§10). Blips still have their own switch.
+- **Screen transitions** (`main.ts` `show()`): the new screen fades and rises 14 px in over the old one (280 ms, ease-out), then the old one is removed. Taps are ignored for that moment (`#app.is-switching`), so a double tap can't hit both screens; a change during a change finishes the first one at once. Reduced motion: a plain 160 ms fade.
+- **Update toast** (§10): `registerSW({ onNeedRefresh })` sets `updateReady`; a small dark pill **"Update ready · Reload"** appears in the main menu's top-left (HUD) — when the menu opens, or straight away if the menu is already showing. Never on the game, store or settings screens, so the app never reloads during a level. Reload flushes the save, then `updateSW(true)` (skip waiting + reload). The app also asks for a new build whenever it comes back to the front (`visibilitychange` → `registration.update()`, online only), so a Home Screen app that lives in the background still finds updates.
+- **Final icons** (`scripts/make-icons.py`, `npm run icons`; replaces `make-icons.mjs`): Little Lukas with Lukas's real `happy.png` face — white sticker outline, soft shadow, pink cheeks — on a round Blueberry-blue shirt body, on the Soft Sky pastel gradient with a soft white glow behind the head. The head fills ~64% of the icon so it reads at Home Screen size (checked at 60 px). 180, 192, 512, and a maskable 512 with the figure inside the 80% safe circle. Opaque (iOS turns transparency black). Python + Pillow, like `process-faces.py`.
+- **Game layout** (coordinator's note): mascot and board now share a `.play` box and `game.ts` splits it on resize (`LAYOUT` in config): the board gets the height its bottles need at full width-limited size (at most 60%), Little Lukas gets the rest up to 330 px (was capped at 260), and any spare height goes half above him (so a tall hat on a full belly clears the HUD) and half round the bottles. He stands at the bottom of his box, right above the bottles. During the tutorial 64 px are kept between him and the bottles for the wide bubble. At 390×844: 6 bottles → mascot 330 px (was 260) with ~50 px spare instead of ~160 px of gap; 12 bottles → 256 px (unchanged, the bottles need the room). The "Great Job!!" panel now sits at the top of the bottles instead of a fixed 41%, so it no longer covers the bigger Little Lukas. Also fixed: `Board.layout` forgot the 6 px under each bottle, so 2-row boards overflowed their zone by ~12 px.
+- **Reduced motion audit** (§10): already done before — shorter confetti, half wobble, half jiggle, no idle sway, title bob off, still Undo pulse. Added now: plain fade for screen changes and the toast, half-size belly-button boing and refusal head shake, half-width store "not enough 😘" shake, no tutorial spotlight pulse or glide, no switch slide. `reducedMotion()` helper in `anim.ts`.
+- **Performance pass**: everything already animates with transforms (WAAPI) or SVG transform attributes; no layout reads inside animation loops (layout is measured only on resize or at the start of a move). New: Little Lukas's loop drops to ~30 fps while only the slow breathing is moving (no spring, poke, talk, shake, wobble, drink or full-belly sway in the last 2.5 s) — halves the idle work on every screen; anything lively still runs every frame. The loop already stopped when its screen goes; timers check `isConnected`.
+- **Tests**: `tests/sfx.test.ts` (every sound is silent and safe with no audio, pour pitch rises with the fill, one glug per unit max 3, the jingle is a C-major arpeggio under 1 s, gains stay soft). 130 tests total.
+- `APP_VERSION` → **1.0.0** (also `package.json`).
+
+### Decisions
+- Real faces and their mouth lines were done in M4 (pulled forward), so M8 didn't touch them.
+- The pour sound plays when the stream starts (not on tap), so it lines up with the water; the glug plays when his belly starts growing. No sound for select / illegal move / refusal (not in the M8 list; the visual shake is enough).
+- The toast sits in the menu HUD's empty left side (clear of the title and the 😘 counter), not as a bottom toast over the Play button.
+- Win jingle and confetti start together, 300 ms after the winning move (with his excited wobble).
+- With 12 bottles on a small phone (375×667) a tall hat (chef, crown, party) on a **full** Little Lukas still reaches up behind "Level N" in the HUD (as accepted in M7; the HUD text stays on top and nothing is clipped). With 6–8 bottles there is spare room and it clears.
+- Breathing and the tiny head bob stay on with reduced motion (§10 only asks for no idle sway; they are very slow and small).
+
+### Unfinished / notes
+- Nothing from M8's list is left in code. Verified in the browser at 390×844 with fake iPhone safe areas (47/34), 430×932 and 375×667: menu → Play (transition) → solved levels 9, 10 (+20 bonus), 11 with the solver → win panel under him, confetti, chips, Next Level → Menu → Store → bought Sunset (60 😘, asked once, equipped) → Back → Play: Sunset in the game. Full belly + Chef Hat at 6 and 12 bottles; the tutorial (Replay) with its bubble between him and the bottles; the update toast drawn on the menu and its Reload calling through. No console errors. Screenshots looked right.
+- **Not checkable here**: every sound (no speakers in this environment — the code paths run, but the sounds themselves need ears), real smoothness (the pane was in the background, frames throttled), and the real service-worker update (this browser pane refuses to register service workers; the code is vite-plugin-pwa's documented `onNeedRefresh` / `updateSW(true)`). All three are on the checklist below.
+- `npm audit`'s dev-only advisories from M0 were not acted on.
+
+### Final iPhone checklist (Lukas, before giving it to Vicky)
+Do this on **your** phone with the Home Screen app. Sound: ring/silent switch on ring, volume up.
+1. **Get 1.0.0**: open the app. If the old build is showing, close it from the app switcher and reopen (this is the last time you need to: from now on updates announce themselves). Settings shows "Version 1.0.0".
+2. **Icon**: delete the old Home Screen icon and add it again from Safari (Share → Add to Home Screen) — iOS caches the old icon otherwise. You should see Little Lukas with your face, sticker outline and blue shirt on pastel. Is it readable next to her other apps?
+3. **Menu**: "Drank", Little Lukas says hi with blips and a flapping mouth. Poke his belly: squish, giggle, soft boing.
+4. **Transitions**: Play / Home / Store / Back / Settings each glide in gently — no flash, no jump, no double screen.
+5. **Play several levels** with sound on: pour = soft trickle with little bubbles, rising as the bottle fills; feeding him = soft "bloop bloop" glugs (cute, not gross?); finishing a bottle = a pop with a tiny chime; winning = a short happy jingle with the confetti. Anything too loud, too long or annoying after 20 levels? Tell me which.
+6. **Sound off**: Settings → Sound effects off: no effects at all, blips still on; Voice blips off: silent speech, mouth still flaps. Flip the ring/silent switch to silent: the game is fully playable.
+7. **Layout**: on a 6-bottle level he should be big, standing just above the bottles, without a big empty gap. On a 12-bottle level (81+, or `?debug=1` → Level 95 in Safari) everything fits. Feed him full while wearing the Chef Hat or Crown: nothing cut off. The "Great Job!!" card sits over the bottles, not over him.
+8. **Tutorial**: Settings → Replay tutorial: the wide bubble sits between him and the bottles and never covers the highlighted bottle.
+9. **Update toast**: after my next push (any change), open the app and go to the menu: "Update ready · Reload" appears at the top left (maybe after closing and reopening once). It must never appear during a level. Tap Reload: the app restarts on the new version, progress kept.
+10. **Reduced motion**: Settings app → Accessibility → Motion → Reduce Motion on: screens just fade, no title bob, smaller wobbles, shorter confetti. Turn it back off.
+11. **Offline**: airplane mode, close and reopen: still works.
+12. **Smoothness**: pours, feeding, his breathing and the win celebration should feel smooth. Any stutter: tell me where.
+13. **Handing it over**: on **her** phone, add to Home Screen from Safari (not a private tab), open it once from the icon, and let her start fresh — the tutorial plays on the first level. Don't use `?debug=1` on her phone (it's a separate save anyway). Don't tap Reset all progress there.
+14. Optional before giving: add your inside jokes to `src/data/phrases.ts` and photo backgrounds (see M7 notes), push, and check the toast picks them up.
+
 
 ## M7 — Menu, store, settings (+ the §11 debug tools)
 
@@ -299,7 +343,7 @@ Updated at the end of every milestone. Read this together with `PROJECT.md`.
 - **Vitest 5**: `tests/` holds the tests (`vite.config.ts` → `test.include: tests/**/*.test.ts`). One trivial test (`tests/config.test.ts`) checks the names in `config.ts`.
 - **vite-plugin-pwa 2** (`generateSW`): precaches every built file (`js, css, html, png, svg, jpg, jpeg, webp, ico, webmanifest, woff2`), `navigateFallback: index.html`, so the app loads with no network. Verified on the live site: the service worker activates with scope `/drank/` and the precache holds index.html, JS, CSS, manifest and all icons.
 - **Manifest**: name / short_name "Drank", `display: standalone`, `orientation: portrait`, `start_url`/`scope`/`id` = `/drank/`, icons 180, 192, 512 and maskable 512.
-- **Placeholder icons** in `public/icons/` (round Little Lukas silhouette: blue shirt, smiley head with white sticker outline and blush, pastel sky background). Generated by `scripts/make-icons.mjs` (`npm run icons`, no dependencies). Replace by swapping the PNG files (M8 final icons).
+- **Placeholder icons** (replaced by the final icons in M8) in `public/icons/` (round Little Lukas silhouette: blue shirt, smiley head with white sticker outline and blush, pastel sky background). Generated by `scripts/make-icons.mjs` (`npm run icons`, no dependencies). Replace by swapping the PNG files (M8 final icons).
 - **index.html**: `viewport-fit=cover`, no-zoom viewport, `apple-mobile-web-app-capable`, `mobile-web-app-capable`, status bar style `default`, `apple-mobile-web-app-title` "Drank", `apple-touch-icon` 180, title "Drank".
 - **Shell CSS** (`src/styles/main.css`): fixed body, `100dvh`, `overflow: hidden`, `overscroll-behavior: none`, `touch-action: manipulation`, `user-select: none`, `-webkit-touch-callout: none`, no tap highlight; `#app` is padded with `env(safe-area-inset-*)` (also exposed as `--safe-top` etc.). `main.ts` also cancels `gesturestart` and `dblclick` to block iOS zoom gestures.
 - **Placeholder screen** (`src/main.ts`): Little Lukas silhouette (SVG), "Drank", "Hi Vicky! Little Lukas is getting thirsty...", version `v0.0.1` at the bottom.

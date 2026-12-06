@@ -8,7 +8,7 @@ export const PLAYER_NAME = 'Vicky';
 export const MASCOT_NAME = 'Little Lukas';
 
 /** Shown in Settings so Lukas can tell which build a phone has. */
-export const APP_VERSION = '0.7.0';
+export const APP_VERSION = '1.0.0';
 
 /** Units a bottle holds (§3.1). */
 export const CAPACITY = 4;
@@ -80,6 +80,18 @@ export const LAYOUT = {
   maxPerRow: 6,
   /** Largest bottle width in CSS px. */
   maxBottleWidth: 76,
+  /**
+   * Game screen split (M8): the board takes the height its bottles need (as big as the width
+   * allows, but at most boardMaxShare of the space), Little Lukas gets the rest, up to
+   * mascotMaxPx; anything left over goes round the bottles. His box keeps headroom for a
+   * full belly and a tall hat, so he stands at its bottom, right above the bottles.
+   */
+  boardMaxShare: 0.6,
+  mascotMaxPx: 330,
+  /** Share of the spare height that goes above Little Lukas (the rest goes round the bottles). */
+  spareAbove: 0.5,
+  /** During the tutorial its wide bubble sits between him and the bottles: keep this much room. */
+  tutorialRoomPx: 64,
 };
 
 /** Animation timings in ms, and sizes (§6.3). */
@@ -104,6 +116,11 @@ export const ANIM = {
   refuseMs: 450,
   /** How long the yuck face stays after a refusal starts. */
   yuckMs: 900,
+  /** Screen change (menu ↔ game ↔ store ↔ settings): the new screen fades and rises in. */
+  screenMs: 280,
+  screenRisePx: 14,
+  /** With prefers-reduced-motion: a plain, quicker fade. */
+  screenReducedMs: 160,
 };
 
 /**
@@ -159,6 +176,8 @@ export const MASCOT = {
   boingAmp: 1.1,
   /** Refusal head shake amplitude, degrees. */
   refuseDeg: 10,
+  /** While only breathing (nothing else moving), draw a frame at most this often (~30 fps). */
+  calmFrameMs: 30,
 } as const;
 
 /** Photo face look (§5.1). Sizes in the mascot's viewBox units unless noted. */
@@ -234,10 +253,56 @@ export const BOING = {
   hz: [620, 300],
   durationMs: [320, 460],
   attackMs: 12,
-  gain: 0.16,
+  gain: 0.14,
   /** Wobble (vibrato) rate and depth (fraction of the pitch). */
   wobbleHz: 14,
   wobbleDepth: 0.05,
+};
+
+/**
+ * Sound effects (§12 M8), all synthesized in src/audio/sfx.ts. Soft and cute: nothing loud,
+ * nothing bodily (§1). Gains are peak values before the shared compressor.
+ */
+export const SFX = {
+  /** Pour: a soft filtered-noise "trickle" whose pitch rises as the target fills, plus bubbles. */
+  pour: {
+    gain: 0.07,
+    /** Band-pass centre sweeps from..to (Hz) over the stream. */
+    sweepHz: [700, 1500],
+    q: 1.1,
+    /** Little rising bubbles on top, one per unit poured (Hz at the first one). */
+    bubbleHz: 520,
+    bubbleGain: 0.05,
+  },
+  /** Glug when he drinks: rounded "bloop" bubbles (sine chirping up), one per unit, max 3. */
+  glug: {
+    gain: 0.13,
+    hz: [210, 360],
+    bloopMs: 110,
+    gapMs: 95,
+    maxBloops: 3,
+  },
+  /** Bottle complete: a light "pop" plus two tiny chime notes. */
+  pop: {
+    gain: 0.16,
+    hz: [1100, 380],
+    ms: 90,
+    chimeHz: [1568, 2093],
+    chimeGain: 0.05,
+    chimeMs: 260,
+  },
+  /** Win jingle: a bright little arpeggio and a held chord (MIDI notes, start ms, length ms). */
+  win: {
+    gain: 0.085,
+    notes: [
+      [72, 0, 160],
+      [76, 120, 160],
+      [79, 240, 160],
+      [84, 360, 520],
+      [76, 360, 520],
+      [79, 360, 520],
+    ] as ReadonlyArray<readonly [number, number, number]>,
+  },
 };
 
 /** Kisses earned at level completion (§8.1). The only way to earn them. */

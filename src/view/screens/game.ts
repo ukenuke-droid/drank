@@ -1,6 +1,7 @@
 // Game screen (§6.2): HUD, mascot zone, board zone, Undo / Restart.
 // The view never changes level state itself: it goes through Session → core/rules.ts.
-import { ANIM, CELEBRATE, DEFAULT_BACKGROUND, DEFAULT_COLOR_SET, IDLE, PLAYER_NAME, SPEECH, TUTORIAL } from '../../config';
+import { playGlug, playPop, playPour, playWinJingle } from '../../audio/sfx';
+import { ANIM, CELEBRATE, LAYOUT, DEFAULT_BACKGROUND, DEFAULT_COLOR_SET, IDLE, PLAYER_NAME, SPEECH, TUTORIAL } from '../../config';
 import type { Reward } from '../../core/economy';
 import { canFeed, canPour, canSelect, isComplete, topColor } from '../../core/rules';
 import type { Equipped } from '../../data/catalog';
@@ -63,8 +64,10 @@ export function createGameScreen(
       <span class="hud__level">Level ${def.level}</span>
       <span class="hud__side hud__side--right"></span>
     </header>
-    <section class="mascot-zone"></section>
-    <section class="board-zone"></section>
+    <div class="play">
+      <section class="mascot-zone"></section>
+      <section class="board-zone"></section>
+    </div>
     <footer class="controls">
       <button class="btn" data-action="undo" type="button">↶ Undo</button>
       <button class="btn" data-action="restart" type="button">⟲ Restart</button>
@@ -96,6 +99,10 @@ export function createGameScreen(
   board.render(session.state);
 
   const fillT = () => session.state.drunk / def.drinkUnits;
+  /** Sound effects only when the switch is on; the game never depends on them (§10). */
+  const sfx = (play: () => void) => {
+    if (hooks.sfx()) play();
+  };
   // A resumed level may already have water in Little Lukas.
   if (session.state.drunk > 0) mascot.setFill(fillT(), false);
 
@@ -188,8 +195,15 @@ export function createGameScreen(
     deselect();
     // Kisses are added and saved straight away (closing the app now keeps them).
     const reward = hooks.onWin(session);
+    // The panel covers the bottles, not Little Lukas (he is the star of the celebration).
+    const panel = winEl.querySelector<HTMLElement>('.win__panel');
+    if (panel) {
+      const top = boardZone.getBoundingClientRect().top - root.getBoundingClientRect().top;
+      panel.style.top = `${Math.max(root.clientHeight * 0.3, Math.min(top, root.clientHeight * 0.55))}px`;
+    }
     setTimeout(() => {
       mascot.celebrate();
+      sfx(playWinJingle);
       speech.trigger('win', tokens, { ignoreCooldown: true, face: false });
       const colors = [...new Set(def.bottles.flat())].map(hex);
       void celebrate({ overlay: winEl, counter, reward, colors }).then(() => {
@@ -223,12 +237,14 @@ export function createGameScreen(
       () => {
         board.renderBottle(to, after);
         board.growUnits(to, before, ANIM.pourStreamMs);
+        sfx(() => playPour(before, after.bottles[to].length, ANIM.pourStreamMs));
       },
     );
     board.renderBottle(from, session.state);
     busy = false;
     if (isComplete(session.state.bottles[to], def)) {
       board.playComplete(to);
+      sfx(playPop);
       if (!session.won) speech.trigger('bottleDone', tokens);
     }
     notify({ type: 'pour', to });
@@ -255,7 +271,10 @@ export function createGameScreen(
         tiltDeg: ANIM.feedTiltDeg,
         arc: 40,
       },
-      () => mascot.setFill(fillT()),
+      () => {
+        mascot.setFill(fillT());
+        sfx(() => playGlug(result.move.count));
+      },
     );
     mascot.drinkEnd();
     board.renderBottle(from, session.state);
@@ -364,9 +383,26 @@ export function createGameScreen(
     deselect();
   });
 
+  // Split the space between Little Lukas and the bottles (see LAYOUT in config.ts). Runs only
+  // when the play area changes size (not per frame), and writes heights once.
+  const play = q<HTMLElement>('.play');
+  const room = tutorial ? LAYOUT.tutorialRoomPx : 0;
   new ResizeObserver(() => {
-    board.layout(boardZone.clientWidth, boardZone.clientHeight);
-  }).observe(boardZone);
+    const W = play.clientWidth;
+    const H = play.clientHeight;
+    if (!W || !H) return;
+    const need = Math.min(board.naturalHeight(W), H * LAYOUT.boardMaxShare) + room;
+    const mascotH = Math.max(0, Math.min(H - need, LAYOUT.mascotMaxPx, W));
+    // Spare height: half goes above him (a tall hat on a full belly then clears the HUD),
+    // half round the bottles.
+    const top = Math.max(0, H - need - mascotH) * LAYOUT.spareAbove;
+    const boardH = H - mascotH - top;
+    mascotZone.style.height = `${mascotH + top}px`;
+    mascotZone.style.paddingTop = `${top}px`;
+    boardZone.style.height = `${boardH}px`;
+    boardZone.style.paddingTop = `${room}px`;
+    board.layout(W, boardH - room);
+  }).observe(play);
 
   return root;
 }

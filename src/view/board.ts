@@ -12,7 +12,9 @@ const VB_W = 64;
 const VB_H = 220;
 const UNIT_H = 44;
 const WATER_BOTTOM = 206; // y of the bottom of unit 0 (the clip rounds it off)
-const MOUTH_Y = 12; // y of the mouth (rotation pivot while pouring)
+const MOUTH_Y = 12;
+/** Space under each bottle (the .bottle hit area's bottom padding in main.css). */
+const BOTTOM_PAD = 6; // y of the mouth (rotation pivot while pouring)
 const INNER_CLIP = 'M12 26 V182 A20 20 0 0 0 52 182 V26 Z';
 const GLASS = 'M8 18 V182 A24 24 0 0 0 56 182 V18';
 
@@ -106,13 +108,26 @@ export class Board {
     };
   }
 
-  /** Size bottles to fit the board zone (§6.2: up to 6 per row; bottles scale to fit). */
-  layout(width: number, height: number): void {
+  /** Bottle box metrics for a zone width: per-row count, gap, room for the lift. */
+  private metrics(width: number): { perRow: number; gap: number; padTop: number; byWidth: number } {
     const perRow = Math.max(...this.rows.map((r) => r.childElementCount));
     const gap = Math.max(6, Math.min(16, width * 0.03));
     const padTop = ANIM.selectLiftPx + 8;
     const byWidth = (width - 32 - gap * (perRow - 1)) / perRow;
-    const rowH = height / this.rows.length - padTop;
+    return { perRow, gap, padTop, byWidth };
+  }
+
+  /** Height the bottles need at this width, with bottles as big as the width allows. */
+  naturalHeight(width: number): number {
+    const { padTop, byWidth } = this.metrics(width);
+    const w = Math.max(24, Math.min(byWidth, LAYOUT.maxBottleWidth));
+    return this.rows.length * ((w * VB_H) / VB_W + padTop + BOTTOM_PAD);
+  }
+
+  /** Size bottles to fit the board zone (§6.2: up to 6 per row; bottles scale to fit). */
+  layout(width: number, height: number): void {
+    const { gap, padTop, byWidth } = this.metrics(width);
+    const rowH = height / this.rows.length - padTop - BOTTOM_PAD;
     const byHeight = (rowH * VB_W) / VB_H;
     this.bottleW = Math.max(24, Math.min(byWidth, byHeight, LAYOUT.maxBottleWidth));
     this.el.style.setProperty('--bottle-w', `${this.bottleW}px`);

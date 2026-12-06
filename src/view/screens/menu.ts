@@ -82,3 +82,20 @@ export function createMenuScreen(h: MenuHooks): HTMLElement {
 
   return root;
 }
+
+/**
+ * "Update ready — Reload" (§10): a small toast on the main menu only, once a new build has
+ * installed and is waiting. Reload swaps to it; until then the old build keeps working.
+ */
+export function addUpdateToast(menuRoot: HTMLElement, onReload: () => void): void {
+  if (menuRoot.querySelector('.toast')) return;
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.setAttribute('role', 'status');
+  toast.innerHTML = '<span class="toast__text">Update ready</span><button class="toast__btn" type="button">Reload</button>';
+  toast.querySelector('button')!.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    onReload();
+  });
+  menuRoot.append(toast);
+}

@@ -3,14 +3,15 @@
 import './styles/main.css';
 import { registerSW } from 'virtual:pwa-register';
 import { installAudioUnlock } from './audio/audio';
-import { PREGEN_DELAY_MS, TUTORIAL_LEVEL } from './config';
+import { ANIM, PREGEN_DELAY_MS, TUTORIAL_LEVEL } from './config';
 import { levelReward, purchase } from './core/economy';
 import { equip, sanitizeEquipped } from './data/catalog';
 import { defaultSave, loadSave, requestPersistentStorage, Saver } from './state/save';
 import { getLevel, pregenerateLevel, Session } from './state/session';
+import { reducedMotion } from './view/anim';
 import { preloadFaces } from './view/mascot/faceArt';
 import { createGameScreen, type GameHooks } from './view/screens/game';
-import { createMenuScreen } from './view/screens/menu';
+import { addUpdateToast, createMenuScreen } from './view/screens/menu';
 import { createSettingsScreen } from './view/screens/settings';
 import { createStoreScreen } from './view/screens/store';
 
@@ -43,7 +44,46 @@ function boot(): void {
   window.addEventListener('pagehide', () => saver.flush());
 
   let current: Current = { screen: 'menu' };
-  const show = (el: HTMLElement) => app.replaceChildren(el);
+  /** A new build is installed and waiting (see registerSW below). */
+  let updateReady = false;
+  let reloading = false;
+  /** The screen on show (the update toast goes on it when it is the menu). */
+  let currentEl: HTMLElement | null = null;
+  let switching: Animation | null = null;
+
+  /**
+   * Gentle screen change: the new screen fades and rises in over the old one, which then goes.
+   * Taps are ignored for that moment, so a double tap can't hit both screens.
+   */
+  const show = (el: HTMLElement) => {
+    // A change while another is still running: finish that one at once.
+    switching?.finish();
+    const old = [...app.children] as HTMLElement[];
+    currentEl = el;
+    app.append(el);
+    if (!old.length) return;
+    for (const o of old) o.classList.add('is-leaving');
+    app.classList.add('is-switching');
+    const reduced = reducedMotion();
+    const a = el.animate(
+      reduced
+        ? [{ opacity: 0 }, { opacity: 1 }]
+        : [
+            { opacity: 0, transform: `translateY(${ANIM.screenRisePx}px)` },
+            { opacity: 1, transform: 'none' },
+          ],
+      { duration: reduced ? ANIM.screenReducedMs : ANIM.screenMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    );
+    switching = a;
+    const done = () => {
+      for (const o of old) o.remove();
+      if (switching === a) {
+        switching = null;
+        app.classList.remove('is-switching');
+      }
+    };
+    a.finished.then(done, done);
+  };
   const persist = () => {
     saver.schedule(save);
     saver.flush();
@@ -75,6 +115,7 @@ function boot(): void {
         onSettings: showSettings,
       }),
     );
+    if (updateReady) addUpdateToast(currentEl!, reloadForUpdate);
     // Have the current level ready for Play.
     pregenerateLevel(save.level, PREGEN_DELAY_MS);
   }
@@ -228,9 +269,30 @@ function boot(): void {
     );
   }
 
-  // Service worker: precaches everything for offline play.
-  // registerType is 'prompt'; the "Update ready" toast is added in M8.
-  registerSW({ immediate: true });
+  // Service worker: precaches everything for offline play. registerType is 'prompt': a new
+  // build installs in the background and waits. Then "Update ready — Reload" shows on the main
+  // menu only (§10); it is never shown, and the app never reloads, during a level.
+  function reloadForUpdate(): void {
+    if (reloading) return;
+    reloading = true;
+    saver.flush();
+    void updateSW(true);
+  }
+  const updateSW = registerSW({
+    immediate: true,
+    onNeedRefresh() {
+      updateReady = true;
+      if (current.screen === 'menu' && currentEl) addUpdateToast(currentEl, reloadForUpdate);
+    },
+    onRegisteredSW(_url, reg) {
+      // A Home Screen app can sit in the background for days: look for a new build whenever
+      // it comes back to the front (cheap; only when online).
+      if (!reg) return;
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && navigator.onLine) void reg.update().catch(() => undefined);
+      });
+    },
+  });
 }
 
 boot();

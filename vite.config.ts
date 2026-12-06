@@ -9,7 +9,7 @@ export default defineConfig({
   base: BASE,
   plugins: [
     VitePWA({
-      // New versions wait until the app asks to reload (update toast comes in M8).
+      // New versions wait until "Update ready — Reload" is tapped on the main menu (main.ts).
       registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['icons/*.png'],

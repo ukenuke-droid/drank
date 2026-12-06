@@ -16,7 +16,7 @@ import {
   type ItemKind,
 } from '../../data/catalog';
 import { getPalette } from '../../data/palettes';
-import { play } from '../anim';
+import { play, reducedMotion } from '../anim';
 import { applyBackground, backgroundLook } from '../backgrounds';
 import { KissCounter } from '../celebrate';
 import { confirmDialog } from '../dialog';
@@ -44,14 +44,11 @@ export interface StoreHooks {
 const BACK_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-const SHAKE: Keyframe[] = [
-  { transform: 'translateX(0)' },
-  { transform: 'translateX(-7px)' },
-  { transform: 'translateX(6px)' },
-  { transform: 'translateX(-4px)' },
-  { transform: 'translateX(3px)' },
-  { transform: 'translateX(0)' },
-];
+/** The "not enough 😘" shake; half as wide with prefers-reduced-motion (§10). */
+const shake = (): Keyframe[] => {
+  const k = reducedMotion() ? 0.5 : 1;
+  return [0, -7, 6, -4, 3, 0].map((x) => ({ transform: `translateX(${x * k}px)` }));
+};
 
 export function priceText(price: number): string {
   return `${price} 😘`;
@@ -200,7 +197,7 @@ export function createStoreScreen(h: StoreHooks): HTMLElement {
 
   function broke(item: CatalogItem): void {
     for (const el of [actionBtn, grid.querySelector(`[data-id="${item.id}"] .card__price`)]) {
-      if (el) void play(el as HTMLElement, SHAKE, { duration: 380, easing: 'ease-out' });
+      if (el) void play(el as HTMLElement, shake(), { duration: 380, easing: 'ease-out' });
     }
     speech.trigger('storeBroke', tokens(), { ignoreCooldown: true });
   }
