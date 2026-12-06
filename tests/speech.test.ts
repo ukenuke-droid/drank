@@ -93,5 +93,8 @@ describe('who may speak (§5.5)', () => {
     expect(maySpeak('event', 20_000, 0, 'tutorial')).toBe(false);
     expect(maySpeak('idle', 20_000, 0, 'event')).toBe(false);
     expect(maySpeak('event', 20_000, 0, 'idle')).toBe(true);
+    // pokeSpam / stuck skip the cooldown, but not the priority.
+    expect(maySpeak('event', 10_000, 5_000, null, true)).toBe(true);
+    expect(maySpeak('event', 10_000, 5_000, 'tutorial', true)).toBe(false);
   });
 });

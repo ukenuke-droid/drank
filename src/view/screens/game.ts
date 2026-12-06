@@ -1,12 +1,15 @@
 // Game screen (§6.2): HUD, mascot zone, board zone, Undo / Restart.
 // The view never changes level state itself: it goes through Session → core/rules.ts.
-import { ANIM, DEFAULT_COLOR_SET, PLAYER_NAME, SPEECH } from '../../config';
+import { playBoing } from '../../audio/sfx';
+import { ANIM, DEFAULT_COLOR_SET, IDLE, PLAYER_NAME, SPEECH, TUTORIAL } from '../../config';
 import { canFeed, canPour, canSelect, isComplete, topColor } from '../../core/rules';
 import { getPalette } from '../../data/palettes';
 import type { Session } from '../../state/session';
 import { Board } from '../board';
 import { Mascot } from '../mascot/mascot';
+import { PokeTracker } from '../poke';
 import { Speech, type Tokens } from '../speech';
+import { TutorialRunner, type TutorialEvent } from '../tutorialRunner';
 
 export interface GameHooks {
   /** After every move, undo and restart (the caller saves). */
@@ -17,9 +20,24 @@ export interface GameHooks {
   onNext(): void;
   /** Voice blips switch (Settings). */
   blips(): boolean;
+  /** Sound effects switch (Settings). */
+  sfx(): boolean;
+  /** His belly was poked (the caller counts stats.pokes and saves). */
+  onPoke(): void;
 }
 
-export function createGameScreen(session: Session, hooks: GameHooks): HTMLElement {
+export interface GameOptions {
+  /** Run the scripted tutorial (§7) on this level (TUTORIAL_LEVEL, no moves made yet). */
+  tutorial?: boolean;
+  /** The tutorial script ended: finished = played to the end, false = skipped. */
+  onTutorialEnd?(finished: boolean): void;
+}
+
+export function createGameScreen(
+  session: Session,
+  hooks: GameHooks,
+  opts: GameOptions = {},
+): HTMLElement {
   const palette = getPalette(DEFAULT_COLOR_SET);
   const def = session.def;
   const hex = (c: number) => palette.colors[c]?.hex ?? '#999';
@@ -47,6 +65,7 @@ export function createGameScreen(session: Session, hooks: GameHooks): HTMLElemen
     </div>`;
 
   const q = <T extends Element>(sel: string) => root.querySelector(sel) as T;
+  const undoBtn = q<HTMLButtonElement>('[data-action="undo"]');
   const mascotZone = q<HTMLElement>('.mascot-zone');
   const boardZone = q<HTMLElement>('.board-zone');
   const fx = q<HTMLDivElement>('.fx-layer');
@@ -70,15 +89,78 @@ export function createGameScreen(session: Session, hooks: GameHooks): HTMLElemen
   };
   /** almostFull fires once per level, the first time the fill reaches 3/4. */
   let almostFullSaid = fillT() >= SPEECH.almostFullAt;
-  setTimeout(() => speech.trigger('levelStart', tokens), SPEECH.levelStartDelayMs);
-
   let selected: number | null = null;
   let busy = false;
+  const pokes = new PokeTracker();
+  // Idle clock (§5.5 idle / sleepy).
+  let lastInput = performance.now();
+  let idleSaid = false;
+  let sleepySaid = false;
+  let wasConnected = false;
+
+  // Tutorial (§7): instead of the level-start line, Little Lukas walks through the script.
+  const tutorial = opts.tutorial
+    ? new TutorialRunner(
+        {
+          root,
+          speech,
+          tokens,
+          bottleEl: (i) => root.querySelector(`[data-bottle="${i}"] .bottle__svg`),
+          mascotEl: mascot.el,
+        },
+        (finished) => {
+          lastInput = performance.now();
+          opts.onTutorialEnd?.(finished);
+        },
+      )
+    : null;
+  const notify = (e: TutorialEvent) => tutorial?.notify(e);
+  if (tutorial) setTimeout(() => tutorial.start(), TUTORIAL.startDelayMs);
+  else {
+    setTimeout(() => {
+      speech.trigger('levelStart', tokens);
+      // A resumed level may already be stuck.
+      checkStuck();
+    }, SPEECH.levelStartDelayMs);
+  }
+
+  // Idle lines (§5.5): 30 s and 90 s with no input, once per level each.
+  const idleTimer = window.setInterval(() => {
+    if (!root.isConnected) {
+      if (wasConnected) clearInterval(idleTimer);
+      return;
+    }
+    wasConnected = true;
+    if (busy || tutorial?.active || !winEl.hidden || document.visibilityState !== 'visible') return;
+    const quiet = performance.now() - lastInput;
+    if (!sleepySaid && quiet >= IDLE.sleepyMs) {
+      sleepySaid = speech.trigger('sleepy', tokens);
+    } else if (!idleSaid && quiet >= IDLE.idleMs) {
+      idleSaid = speech.trigger('idle', tokens);
+    }
+  }, IDLE.checkMs);
+  // Coming back to the app is not "30 s of nothing".
+  const onVisible = () => {
+    if (!root.isConnected && wasConnected) document.removeEventListener('visibilitychange', onVisible);
+    else if (document.visibilityState === 'visible') lastInput = performance.now();
+  };
+  document.addEventListener('visibilitychange', onVisible);
 
   function deselect(): void {
     if (selected === null) return;
     board.setLifted(selected, false);
     selected = null;
+  }
+
+  /** Stuck (§3.5): worried face, a line, and Undo pulses until the next undo/restart. */
+  function checkStuck(): void {
+    if (session.won || !session.stuck) return;
+    undoBtn.classList.add('is-pulsing');
+    if (!speech.trigger('stuck', tokens, { ignoreCooldown: true })) mascot.express('worried', 2500);
+  }
+
+  function clearStuck(): void {
+    undoBtn.classList.remove('is-pulsing');
   }
 
   function checkWin(): void {
@@ -124,7 +206,9 @@ export function createGameScreen(session: Session, hooks: GameHooks): HTMLElemen
       board.playComplete(to);
       if (!session.won) speech.trigger('bottleDone', tokens);
     }
+    notify({ type: 'pour', to });
     checkWin();
+    checkStuck();
   }
 
   async function doFeed(from: number): Promise<void> {
@@ -152,7 +236,9 @@ export function createGameScreen(session: Session, hooks: GameHooks): HTMLElemen
     board.renderBottle(from, session.state);
     busy = false;
     afterDrink();
+    notify({ type: 'feed' });
     checkWin();
+    checkStuck();
   }
 
   /** One line per feed: full beats almostFull beats drink. */
@@ -174,6 +260,7 @@ export function createGameScreen(session: Session, hooks: GameHooks): HTMLElemen
       if (!canSelect(session.state, def, i)) return;
       selected = i;
       board.setLifted(i, true);
+      notify({ type: 'select', bottle: i });
       return;
     }
     if (selected === i) {
@@ -189,8 +276,26 @@ export function createGameScreen(session: Session, hooks: GameHooks): HTMLElemen
     }
   }
 
-  function tapMascot(): void {
-    if (selected === null) return; // Poking comes in M5.
+  /** Belly poke (§5.6): squash + jiggle, surprised → giggle, boing, maybe a line. */
+  function poke(): void {
+    const full = fillT() >= 1;
+    mascot.poke();
+    if (hooks.sfx()) playBoing(fillT());
+    hooks.onPoke();
+    const line = pokes.poke(performance.now(), full);
+    const said = speech.trigger(line.trigger, tokens, {
+      chance: line.chance,
+      ignoreCooldown: line.ignoreCooldown,
+      face: false, // the poke runs its own faces
+    });
+    if (said) pokes.said(line.trigger);
+  }
+
+  function tapMascot(t: Element): void {
+    if (selected === null) {
+      if (t.closest('[data-belly]')) poke();
+      return;
+    }
     const from = selected;
     if (canFeed(session.state, def, from)) {
       void doFeed(from);
@@ -203,6 +308,7 @@ export function createGameScreen(session: Session, hooks: GameHooks): HTMLElemen
 
   function undo(): void {
     deselect();
+    clearStuck();
     const move = session.undo();
     if (!move) return;
     hooks.onChange(session);
@@ -212,12 +318,16 @@ export function createGameScreen(session: Session, hooks: GameHooks): HTMLElemen
 
   function restart(): void {
     deselect();
+    clearStuck();
     session.restart();
     almostFullSaid = false;
     hooks.onChange(session);
     board.render(session.state);
     mascot.setFill(0);
   }
+
+  // Any touch counts as input for the idle clock (registered before the tutorial's filter).
+  root.addEventListener('pointerdown', () => (lastInput = performance.now()), { capture: true });
 
   root.addEventListener('pointerdown', (e) => {
     const t = e.target as Element;
@@ -231,7 +341,7 @@ export function createGameScreen(session: Session, hooks: GameHooks): HTMLElemen
     if (action === 'restart') return restart();
     const bottle = t.closest<HTMLElement>('[data-bottle]');
     if (bottle) return tapBottle(Number(bottle.dataset.bottle));
-    if (t.closest('[data-mascot]')) return tapMascot();
+    if (t.closest('[data-mascot]')) return tapMascot(t);
     deselect();
   });
 

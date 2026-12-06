@@ -159,6 +159,7 @@ export class BodyView {
           </g>
         </g>
         <ellipse class="b-outline" fill="none" stroke="${ink}" stroke-width="4"/>
+        <ellipse class="b-hit" data-belly="1" fill="#000" fill-opacity="0"/>
       </g>`;
     // Look elements up once: the groups are moved out of `tmp` into the mascot.
     const cache = new Map<string, SVGElement>();
@@ -195,6 +196,8 @@ export class BodyView {
     set(this.q('.b-shirt'), ell);
     set(this.q('.b-outline'), ell);
     set(this.q('.b-clip-body'), ell);
+    // Poke hit area (§5.6): the belly, a little bigger than the body so it is easy to hit.
+    set(this.q('.b-hit'), { ...ell, rx: f1(rx + 6), ry: f1(ry + 4) });
     set(this.q('.b-shirt-shine'), {
       cx: f1(cx - rx * 0.4),
       cy: f1(cy - ry * 0.38),

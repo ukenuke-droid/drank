@@ -49,16 +49,18 @@ export function typeSchedule(text: string): { steps: TypeStep[]; total: number }
 
 /**
  * May a new line start now? Tutorial lines always may. Others need SPEECH.cooldownMs since
- * the last non-tutorial line started, and may not cut off a higher-priority line still showing.
+ * the last non-tutorial line started (unless `ignoreCooldown`: pokeSpam, stuck), and may not
+ * cut off a higher-priority line still showing.
  */
 export function maySpeak(
   priority: Priority,
   now: number,
   lastLineAt: number,
   showing: Priority | null,
+  ignoreCooldown = false,
 ): boolean {
   if (priority === 'tutorial') return true;
-  if (now - lastLineAt < SPEECH.cooldownMs) return false;
+  if (!ignoreCooldown && now - lastLineAt < SPEECH.cooldownMs) return false;
   return showing === null || RANK[priority] >= RANK[showing];
 }
 
@@ -67,6 +69,21 @@ export interface Speaker {
   flap(): void;
   express(e: Expression, holdMs: number): void;
   headBox(): DOMRect;
+}
+
+export interface TriggerOptions {
+  /** Override the trigger's chance (e.g. 100% for the first poke each level). */
+  chance?: number;
+  /** Show the trigger's face (default). Poke lines say false: the mascot runs its own faces. */
+  face?: boolean;
+  /** Skip the 6 s cooldown (pokeSpam, stuck). Priority still applies. */
+  ignoreCooldown?: boolean;
+}
+
+/** Tutorial lines may be longer than normal ones (they get the wide bubble). */
+export function clipLine(text: string, priority: Priority): string {
+  const max = priority === 'tutorial' ? SPEECH.tutorialMaxChars : SPEECH.maxChars;
+  return [...text].slice(0, max).join('');
 }
 
 export interface SpeechOptions {
@@ -104,28 +121,39 @@ export class Speech {
     this.el.addEventListener('pointerdown', (e) => {
       e.stopPropagation(); // not a tap on the board
       if (this.typing) this.finish();
-      else this.dismiss();
+      else if (this.showing !== 'tutorial') this.dismiss();
     });
     host.append(this.el);
   }
 
   /** A §5.5 trigger: priority + cooldown, then its chance, then a random line. */
-  trigger(name: Trigger, tokens: Tokens, chance = SPEECH_TRIGGERS[name].chance): boolean {
+  trigger(name: Trigger, tokens: Tokens, opts: TriggerOptions = {}): boolean {
     const def = SPEECH_TRIGGERS[name];
-    if (!maySpeak(def.priority, performance.now(), this.lastLineAt, this.showing)) return false;
-    if (this.random() >= chance) return false;
+    const now = performance.now();
+    if (!maySpeak(def.priority, now, this.lastLineAt, this.showing, opts.ignoreCooldown)) {
+      return false;
+    }
+    if (this.random() >= (opts.chance ?? def.chance)) return false;
     const line = pickLine(PHRASES[name], this.random(), this.lastLine.get(name));
     if (!line) return false;
     this.lastLine.set(name, line);
-    this.say(fillTokens(line, tokens), def.priority, def.face);
+    this.say(fillTokens(line, tokens), def.priority, opts.face === false ? undefined : def.face);
     return true;
   }
 
-  /** Say a line now (replaces the current one). */
+  /** Is a line still being typed? */
+  get isTyping(): boolean {
+    return this.typing;
+  }
+
+  /**
+   * Say a line now (replaces the current one). Tutorial lines may be longer, use the wide
+   * bubble under him and stay up until the next line (or dismiss/stop).
+   */
   say(text: string, priority: Priority, face?: Expression): void {
     this.stop();
     if (priority !== 'tutorial') this.lastLineAt = performance.now();
-    const line = [...text].slice(0, SPEECH.maxChars).join('');
+    const line = clipLine(text, priority);
     const { steps, total } = typeSchedule(line);
     this.showing = priority;
     this.typing = true;
@@ -153,24 +181,28 @@ export class Speech {
     this.timers.push(window.setTimeout(() => this.finish(), total));
   }
 
-  /** Show the whole text at once, then hold and fade. */
-  private finish(): void {
+  /** Show the whole text at once, then hold and fade (tutorial lines stay up). */
+  finish(): void {
     if (!this.typing) return;
     this.clearTimers();
     this.typing = false;
     this.shown.textContent += this.rest.textContent ?? '';
     this.rest.textContent = '';
-    this.timers.push(window.setTimeout(() => this.dismiss(), SPEECH.holdMs));
+    if (this.showing !== 'tutorial') {
+      this.timers.push(window.setTimeout(() => this.dismiss(), SPEECH.holdMs));
+    }
   }
 
-  private dismiss(): void {
+  /** Fade the bubble out. Another line may start straight away. */
+  dismiss(): void {
+    if (this.el.hidden) return;
     this.clearTimers();
     this.typing = false;
+    this.showing = null;
     this.el.classList.add('is-fading');
     this.timers.push(
       window.setTimeout(() => {
         this.el.hidden = true;
-        this.showing = null;
       }, SPEECH.fadeMs),
     );
   }
@@ -188,16 +220,34 @@ export class Speech {
     this.timers = [];
   }
 
+  /** Re-place a showing bubble (after a resize). */
+  reposition(): void {
+    if (!this.el.hidden) this.place();
+  }
+
   /** To the right of his head, tail pointing at him (§5.5 "next to his head"). */
   private place(): void {
     const zone = this.host.getBoundingClientRect();
+    const s = this.el.style;
+    const wide = this.showing === 'tutorial';
+    this.el.classList.toggle('speech--tutorial', wide);
+    if (wide) {
+      // Tutorial: a wide bubble just under his feet (over the gap above the bottles),
+      // tail pointing up at him, so the long lines fit in 2 lines.
+      const width = Math.min(SPEECH.tutorialBubbleMaxPx, zone.width - 24);
+      s.maxWidth = '';
+      s.width = `${width}px`;
+      s.left = `${(zone.width - width) / 2}px`;
+      s.top = `${zone.height - SPEECH.tutorialBubbleRisePx}px`;
+      return;
+    }
+    s.width = '';
     const head = this.speaker.headBox();
     const gap = 4;
     const edge = 8;
     // On narrow phones there is ~140 px beside the head; never go narrower than that
     // (the bubble may then overlap the edge of his hair a little).
     const width = Math.max(SPEECH.minBubblePx, zone.right - edge - (head.right + gap));
-    const s = this.el.style;
     s.maxWidth = `${width}px`;
     s.top = `${Math.max(4, head.top - zone.top + head.height * 0.12)}px`;
     s.left = `${Math.min(head.right + gap, zone.right - edge - width) - zone.left}px`;

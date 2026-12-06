@@ -6,7 +6,46 @@ Updated at the end of every milestone. Read this together with `PROJECT.md`.
 - **Live:** https://ukenuke-droid.github.io/drank/
 - **Deploy:** every push to `main` runs `.github/workflows/deploy.yml` (npm ci → npm test → npm run build → GitHub Pages). Pages source is set to "GitHub Actions".
 
-## Current status: M4 done (pending the iPhone check below). Next: M5.
+## Current status: M5 done (pending the iPhone check below). Next: M6.
+
+## M5 — Poke, tutorial, idle
+
+### What was built
+- **Poking** (§5.6): the belly hit area is an invisible ellipse (`.b-hit`, `data-belly`) on top of the torso in `body.ts`, 6/4 units bigger than the body, following its size. With no bottle selected, tapping it pokes (the head and the rest of him do nothing). `Mascot.poke()`: the torso squashes (scaleX 1.08 / scaleY 0.94 at empty, from the ground up, the head rides down with it) and springs back with a dying jiggle, inside the existing animation loop (combined with breathing). Fuller = bigger (×1 → ×1.5) and slower (550 → 950 ms); half size with `prefers-reduced-motion`. Face: `surprised` 600 ms, then `giggle` 1 s, then neutral. `src/view/poke.ts` (pure, tested): `pokeSquash()`, `jiggleMs()`, `PokeTracker` (which line a poke may get).
+- **Boing** (`src/audio/sfx.ts`, `playBoing(fill)`): soft sine that springs up, wobbles (14 Hz vibrato) and droops; 620 Hz / 320 ms at empty → 300 Hz / 460 ms at full; gain 0.16. Respects `save.settings.sfx`. Numbers in `config.ts` `BOING`.
+- **Poke lines**: `poke` (100% until his first poke line of the level, then 60%), `pokeFull` (60%, while fill = 1), `pokeSpam` (the 5th poke within 3 s, 100%, then the count starts again). Poke lines don't set a face (the poke runs its own faces).
+- **`stats.pokes`** +1 per poke, saved (debounced) via the new `GameHooks.onPoke`.
+- **Stuck** (§3.5): after every pour/feed (and on resume) `session.stuck` → `worried` face + a `stuck` line + Undo pulses (`.btn.is-pulsing`: glow + slight scale; colour-only with reduced motion) until Undo or Restart.
+- **Idle** (§5.5): a 1 s clock in the game screen; `idle` after 30 s and `sleepy` after 90 s with no touch, once per level each. Paused during the tutorial script, animations and the win card; coming back to the app resets the clock.
+- **Tutorial** (§7): `src/data/tutorial.ts` holds the 8 steps (text, face, what it waits for: `tap` / `select` bottle / `pour` into bottle / `feed`), word for word from §7. `src/view/tutorialRunner.ts` (`TutorialRunner`) adds a dim layer to the game screen with a spotlight (a box-shadow cut-out) on the step's target (bottle 1, bottle 4, bottle 2, Little Lukas; for "tap anywhere" steps the spotlight sits on him while he talks; the thing to tap has a pulsing white ring), filters taps in the capture phase so only the highlighted thing gets through, and a **Skip** pill (top right) is always visible. The game screen reports `select` / `pour` / `feed` back to it with `notify()` after its animation. While he is still typing, the first tap shows the whole line instead of moving on.
+- **Wide tutorial bubble**: tutorial lines use the same `Speech` bubble with class `speech--tutorial`: centred, up to 380 px wide (16 px text, tail pointing up at him), placed just under his feet over the gap above the bottles, so every tutorial line is 1–2 lines. Tutorial bubbles stay up until the next step (no 1.8 s fade). Normal lines are unchanged (beside the head, 60 chars).
+- **Speech API changes**: `trigger(name, tokens, { chance?, face?, ignoreCooldown? })` (was a 3rd `chance` argument), `isTyping`, public `finish()`, `dismiss()` (now frees the bubble for a new line at once), `reposition()`, `clipLine()`; `maySpeak(..., ignoreCooldown)`.
+- `main.ts` runs the tutorial when level 1 starts on a save with `tutorialDone: false` and no moves made. Finishing level 1 sets `tutorialDone` (already there since M2). `APP_VERSION` → **0.5.0**.
+- **Tests**: `tests/poke.test.ts` (first-poke 100%, pokeFull, pokeSpam window and reset, squash start values, jiggle settles, bigger/slower when full, reduced motion, boing pitch), `tests/tutorial.test.ts` (the 8 spec lines and waits, lengths, the scripted moves are legal on the fixed layout, which taps are allowed), `maySpeak` cooldown skip. 94 tests total.
+
+### Decisions
+- **Tutorial lines may be longer than 60 characters**: §7's own lines are up to 64 ("Colours can only go on…" and "See my shirt?…"), so tutorial lines are capped at 80 (`SPEECH.tutorialMaxChars`) and shown in the wide bubble; every other line still gets cut at 60 and sits beside the head.
+- **Skip** ends the script only; level 1 goes on as free play (the layout is the same). Nothing is saved for Skip (SaveV1 has no field for it; adding one needs a v2 migration), so if the app is closed before any move is made on level 1, the tutorial plays again next time. If a move was made, a reopened level 1 resumes as free play without the script.
+- The last step ("…poke my tummy too.") lets its tap through to the game, so tapping his tummy there ends the tutorial and pokes him straight away.
+- **Cooldown exceptions**: `pokeSpam` and `stuck` skip the 6 s cooldown (otherwise the first poke's line would always swallow the spam line, and the stuck hint could be silent). Everything else keeps M4's literal 6 s rule. "100% for the first poke each level" is read as "until a poke line has actually been said this level" (the cooldown can stop the very first one). `pokeFull` is a flat 60%, as in the table.
+- **Fuller = bigger jiggle**: the squash at empty is exactly §5.6's 1.08/0.94; at full it is 1.5× that (1.12/0.91). Tunable in `config.ts` `POKE`.
+- **The boing is built now** (§5.6), though M8 lists "boing" with the other sound effects; M8 only needs to tune it.
+- **Stuck almost never happens**: I searched every reachable position of levels 1–6 (exhaustive) and 1.5 million positions each of levels 16, 31, 51 and 81: no stuck position at all (two empty bottles, and drink-colour tops can always be fed). The UI is there and was checked by forcing `Session.prototype.stuck` in the dev console. Don't be surprised if Vicky never sees it.
+- Idle: once per level means once per game screen (a resumed or next level re-arms it). If the line was blocked (e.g. a line showing), it tries again on the next tick.
+
+### Unfinished / notes for the next milestone
+- Nothing from M5's list is left. Verified in the browser at 390×844 (and 375×667 for the bubble): fresh save → all 8 steps in order with the spotlight on the right thing each time, blocked taps (other bottles, Undo) did nothing, the pour and feed happened, tapping his tummy on step 8 ended the script with a poke ("Boop!", surprised → giggle); finished level 1 → `tutorialDone: true`, level 2; second fresh save → Skip on step 3 removed the dim/bubble/Skip and play went on; poke at full squashed for ~950 ms with "Careful, I'm full!"; 5 quick pokes → "Okay okay okay!"; `stats.pokes` counted; forced stuck → worried face, "Hmm... maybe try undo?", Undo pulsing, cleared by Undo; idle line at 30 s and sleepy at 90 s on level 2. No console errors. **Not checkable here: the boing sound and how smooth the jiggle looks (background pane).**
+- M6: the tutorial bonus (+25 😘) goes where `onWin` sets `tutorialDone` in `main.ts` (only when it was false). The 😘 counter will want the HUD's right slot, where the tutorial's Skip pill sits (Skip is absolutely positioned at top 7 px, right 12 px: move it if they collide).
+- M7 Replay tutorial: create the game screen on `TUTORIAL_LEVEL` with `createGameScreen(session, hooks, { tutorial: true, onTutorialEnd })` and hooks that don't save or reward (onWin must not change `level`). `TutorialRunner` itself knows nothing about saving. Menu/store pokes: call `mascot.poke()`, `playBoing(fill)` and a `PokeTracker` + `speech.trigger(line.trigger, tokens, { chance, ignoreCooldown, face: false })` like `game.ts` `poke()`.
+
+### Check on the iPhone (Lukas)
+1. Close and reopen the app from the Home Screen (maybe twice) to get v0.5.0. Your current save has `tutorialDone` from M2 if you already beat level 1, so **to see the tutorial**: delete the Home Screen app and add it again (that clears the save), or test in a Safari private tab first.
+2. On a fresh start, Little Lukas says "Hi Vicky! I'm SO thirsty…" in a wide bubble under him, with everything else dimmed. Tap: the next line. Follow it: pick up bottle 1, pour into bottle 4, tap to continue, pick up bottle 2, tap him, tap, and on "Psst… you can poke my tummy too." poke his tummy. Check that tapping anything that is not highlighted does nothing, and the lines are easy to read.
+3. On another fresh start, tap **Skip** (top right): the dimming goes away and you can play normally.
+4. Poke his tummy when he is empty: he squishes and wobbles, makes a surprised face then giggles, and (sound on) a high little "boing". Feed him full and poke again: a bigger, slower wobble and a lower boing. Poke 5 times quickly: "Okay okay okay!".
+5. Leave a level alone for 30 s ("Take your time, Vicky." / "Being round.") and 90 s ("Zzz… huh? I'm awake!" with the sleepy face).
+6. Watch for: does the jiggle look cute and smooth (not jerky)? Is the boing soft enough? Do the surprised/giggle faces change at a good speed?
+
 
 ## M4 — Face and speech (+ Lukas's real faces, pulled forward from M8)
 

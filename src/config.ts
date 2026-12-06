@@ -8,7 +8,7 @@ export const PLAYER_NAME = 'Vicky';
 export const MASCOT_NAME = 'Little Lukas';
 
 /** Shown in Settings so Lukas can tell which build a phone has. */
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION = '0.5.0';
 
 /** Units a bottle holds (§3.1). */
 export const CAPACITY = 4;
@@ -188,6 +188,15 @@ export const SPEECH = {
   /** At least this long between non-tutorial lines (measured from the start of the last one). */
   cooldownMs: 6000,
   maxChars: 60,
+  /**
+   * Tutorial lines (§7) are allowed to be longer than 60 characters (the spec's own lines
+   * are up to 64) and are shown in a wide bubble under Little Lukas instead of beside his head.
+   */
+  tutorialMaxChars: 80,
+  /** Widest the tutorial bubble gets (CSS px). */
+  tutorialBubbleMaxPx: 380,
+  /** How far the tutorial bubble's top sits above the bottom of the mascot zone (CSS px). */
+  tutorialBubbleRisePx: 14,
   /** Narrowest the bubble gets (CSS px). */
   minBubblePx: 140,
   /** Mouth sync: mouthOpen jumps to 1 on each letter and eases back to 0 over this long. */
@@ -196,6 +205,53 @@ export const SPEECH = {
   levelStartDelayMs: 600,
   /** almostFull fires when the fill first reaches this. */
   almostFullAt: 0.75,
+};
+
+/** Poking his belly (§5.6). */
+export const POKE = {
+  /** The squash at the moment of the poke (at empty; bigger when fuller, see ampFull). */
+  squashX: 1.08,
+  squashY: 0.94,
+  /** Jiggle size multiplier at full (1 at empty): the fuller, the bigger... */
+  ampFull: 1.5,
+  /** ...and the slower: how long the jiggle lasts, [at empty, at full]. */
+  jiggleMs: [550, 950],
+  /** Wobbles in one jiggle. */
+  jiggleCycles: 2.5,
+  /** With prefers-reduced-motion the jiggle is this much smaller (§10). */
+  reducedMotionScale: 0.5,
+  /** Face: surprised for 600 ms, then giggle for 1 s. */
+  surprisedMs: 600,
+  giggleMs: 1000,
+  /** pokeSpam: this many pokes within this long. */
+  spamCount: 5,
+  spamWindowMs: 3000,
+};
+
+/** The soft "boing" when he is poked: higher when empty, lower when full (§5.6). */
+export const BOING = {
+  /** Main pitch [at empty, at full], Hz. It starts a little lower, springs up, then droops. */
+  hz: [620, 300],
+  durationMs: [320, 460],
+  attackMs: 12,
+  gain: 0.16,
+  /** Wobble (vibrato) rate and depth (fraction of the pitch). */
+  wobbleHz: 14,
+  wobbleDepth: 0.05,
+};
+
+/** Idle lines (§5.5): once per level each. */
+export const IDLE = {
+  idleMs: 30_000,
+  sleepyMs: 90_000,
+  /** How often the idle clock is checked. */
+  checkMs: 1000,
+};
+
+/** Tutorial (§7). */
+export const TUTORIAL = {
+  /** The first step starts this long after the level appears (lets the faces load). */
+  startDelayMs: 700,
 };
 
 /** Voice blips (§5.5): one per letter. */
@@ -215,8 +271,8 @@ export const BLIP = {
  * priority ('event' lines replace idle ones; tutorial lines beat both). The lines
  * themselves are in data/phrases.ts. M4 wires levelStart, drink, wrongColor, bottleDone,
  * almostFull and full; the rest come with their screens (M5–M7).
- * Special cases kept by the callers: poke is 100% for the first poke each level; idle and
- * sleepy fire once per level.
+ * Special cases kept by the callers: poke is 100% until his first poke line of the level;
+ * idle and sleepy fire once per level; pokeSpam and stuck skip the 6 s cooldown.
  */
 export const SPEECH_TRIGGERS: Record<
   Trigger,

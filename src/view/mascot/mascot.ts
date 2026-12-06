@@ -1,10 +1,12 @@
 // Little Lukas: body + head + cosmetic slots, driven by one animation loop (§5.1, §5.2).
 // Role for the game screen: `el` (hit target, `data-mascot`), setFill, refuse, mouthTarget,
-// drinkStart / drinkEnd; for speech (M4): express, flap, headBox.
-import { ANIM, MASCOT, MASCOT_NAME, SPEECH } from '../../config';
+// drinkStart / drinkEnd; for speech (M4): express, flap, headBox; M5: poke (belly hit area
+// is the element with `data-belly`).
+import { ANIM, MASCOT, MASCOT_NAME, POKE, SPEECH } from '../../config';
 import { FACE_ANCHORS } from '../../data/faces';
 import { criticalDamping, Spring } from '../anim';
 import type { PourTarget } from '../board';
+import { pokeSquash } from '../poke';
 import { bodyGeometry, BodyView, type BodyGeometry } from './body';
 import { Face, type Expression } from './face';
 
@@ -58,6 +60,10 @@ export class Mascot {
   private faceTimer = 0;
   /** Mouth sync: last letter time (mouthOpen jumps to 1 and eases back to 0). */
   private flapAt = -Infinity;
+  /** Poke squash: when, and the fill at that moment (fuller = bigger, slower jiggle). */
+  private pokeAt = -Infinity;
+  private pokeFill = 0;
+  private pokeTimer = 0;
 
   constructor(color: string) {
     const uid = `mascot${nextUid++}`;
@@ -168,6 +174,21 @@ export class Mascot {
     return new DOMRect(a.x, a.y, b.x - a.x, b.y - a.y);
   }
 
+  /**
+   * Belly poked (§5.6): squash and jiggle (bigger and slower when fuller), surprised face for
+   * 600 ms, then giggle for 1 s. Sound and speech are up to the caller.
+   */
+  poke(): void {
+    this.pokeAt = performance.now();
+    this.pokeFill = Math.min(1, Math.max(0, this.fillTarget));
+    clearTimeout(this.pokeTimer);
+    this.setFace('surprised');
+    this.pokeTimer = window.setTimeout(() => {
+      if (this.expression === 'surprised') this.setFace('giggle', POKE.giggleMs);
+    }, POKE.surprisedMs);
+    this.ensureLoop();
+  }
+
   /** Wrong colour (§3.3): yuck face and a small head shake. */
   refuse(): Promise<void> {
     this.shakeAt = performance.now();
@@ -196,6 +217,7 @@ export class Mascot {
 
   private setFace(e: Expression, holdMs = 0): void {
     clearTimeout(this.faceTimer);
+    if (e !== 'surprised') clearTimeout(this.pokeTimer);
     this.expression = e;
     this.face.setExpression(e);
     if (holdMs > 0) {
@@ -251,13 +273,15 @@ export class Mascot {
     const flap = fp >= 0 && fp < 1 ? (1 - fp) * (1 - fp) : 0;
     this.face.setMouthOpen(this.drinking ? 1 : Math.round(flap * 100) / 100);
 
-    // Idle breathing: scaleY 1.00 → 1.02 over 3 s, from the ground up.
+    // Idle breathing: scaleY 1.00 → 1.02 over 3 s, from the ground up; times the poke squash.
     const breath = (M.breathScale * (1 - Math.cos((TAU * now) / M.breathMs))) / 2;
+    const squash = pokeSquash(now - this.pokeAt, this.pokeFill, this.reducedMotion);
+    const sy = (1 + breath) * squash.sy;
     this.torso.setAttribute(
       'transform',
-      `translate(0 ${gy}) scale(1 ${(1 + breath).toFixed(4)}) translate(0 ${-gy})`,
+      `translate(${geo.cx} ${gy}) scale(${squash.sx.toFixed(4)} ${sy.toFixed(4)}) translate(${-geo.cx} ${-gy})`,
     );
-    const rise = breath * (gy - geo.top); // how far the top of the body moved up
+    const rise = (sy - 1) * (gy - geo.top); // how far the top of the body moved up
     const bob = M.headBobPx * Math.sin((TAU * now) / M.breathMs - 0.9);
 
     // Refusal head shake: a few quick turns that die away, pivoting under the chin.

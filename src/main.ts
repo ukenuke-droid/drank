@@ -1,4 +1,5 @@
 // Boot + screen manager. M2: endless levels with saving and resume (no menu yet; that is M7).
+// M5: the tutorial runs on level 1 of a fresh save; pokes are counted in stats.pokes.
 import './styles/main.css';
 import { registerSW } from 'virtual:pwa-register';
 import { installAudioUnlock } from './audio/audio';
@@ -34,6 +35,8 @@ function boot(): void {
     const session = Session.resume(def, save.session) ?? new Session(def);
     save.session = session.toSave();
     saver.schedule(save);
+    // The scripted tutorial (§7) runs when level 1 starts fresh on a save that hasn't finished it.
+    const tutorial = def.level === 1 && !save.tutorialDone && session.undoStack.length === 0;
 
     app!.replaceChildren(
       createGameScreen(session, {
@@ -51,7 +54,12 @@ function boot(): void {
         },
         onNext: startLevel,
         blips: () => save.settings.blips,
-      }),
+        sfx: () => save.settings.sfx,
+        onPoke() {
+          save.stats.pokes += 1;
+          saver.schedule(save);
+        },
+      }, { tutorial }),
     );
 
     // Generate the next level in the background so "Next Level" is instant (§4.2).
