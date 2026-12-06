@@ -1,9 +1,11 @@
 // Boot + screen manager. M2: endless levels with saving and resume (no menu yet; that is M7).
 // M5: the tutorial runs on level 1 of a fresh save; pokes are counted in stats.pokes.
+// M6: kisses (😘) are earned at level completion only (§8.1) and saved at once.
 import './styles/main.css';
 import { registerSW } from 'virtual:pwa-register';
 import { installAudioUnlock } from './audio/audio';
 import { PREGEN_DELAY_MS } from './config';
+import { levelReward } from './core/economy';
 import { loadSave, requestPersistentStorage, Saver } from './state/save';
 import { getLevel, pregenerateLevel, Session } from './state/session';
 import { preloadFaces } from './view/mascot/faceArt';
@@ -45,13 +47,19 @@ function boot(): void {
           saver.schedule(save);
         },
         onWin(s) {
+          // +10, +20 on every 10th level, +25 the first time the tutorial level is finished.
+          const firstTutorial = s.def.level === 1 && !save.tutorialDone;
+          const reward = levelReward(s.def.level, firstTutorial);
+          save.kisses += reward.total;
           if (s.def.level === 1) save.tutorialDone = true;
           save.stats.levelsCompleted += 1;
           save.level = s.def.level + 1;
           delete save.session;
           saver.schedule(save);
           saver.flush();
+          return reward;
         },
+        kisses: () => save.kisses,
         onNext: startLevel,
         blips: () => save.settings.blips,
         sfx: () => save.settings.sfx,

@@ -80,15 +80,39 @@ canvas {
 
 .hud {
   flex: 0 0 auto;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
   height: 44px;
-  padding: 0 16px;
+  padding: 0 12px 0 16px;
 }
 
-.hud__side {
-  width: 44px;
+.hud__side--right {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* 😘 counter (§6.2). */
+.kisses {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 12px 0 8px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 2px 0 rgba(58, 46, 63, 0.12);
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.kisses__icon {
+  font-size: 19px;
+  line-height: 1;
+}
+
+.kisses__num {
+  font-weight: 900;
 }
 
 .hud__level {
@@ -201,36 +225,104 @@ canvas {
   color: #ffffff;
 }
 
-/* Placeholder win screen; the full celebration (§6.4) comes in M6. */
+/* --- Level complete (§6.4) --- */
+
 .win {
   position: absolute;
   inset: 0;
   z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(253, 243, 248, 0.6);
+  /* Clear: it only catches taps; Little Lukas stays bright above the panel. */
 }
 
 .win[hidden] {
   display: none;
 }
 
-.win__card {
+.win__panel {
+  /* Over the board; Little Lukas stays in view above it. */
+  position: absolute;
+  top: 41%;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
-  padding: 28px 32px;
+  gap: 14px;
+  width: min(330px, calc(100% - 40px));
+  padding: 22px 20px 24px;
   border-radius: 28px;
-  background: #ffffff;
-  box-shadow: 0 10px 30px rgba(58, 46, 63, 0.15);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 10px 30px rgba(58, 46, 63, 0.18);
 }
 
 .win__title {
   margin: 0;
-  font-size: 40px;
+  font-size: 44px;
   font-weight: 900;
+  line-height: 1.05;
+  color: #f27db5;
+  text-shadow: 0 3px 0 #c9488a;
+  white-space: nowrap;
+}
+
+/* Room for two chips, so the panel doesn't jump while they appear. */
+.win__chips {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 92px;
+}
+
+.win__chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 14px;
+  border-radius: 16px;
+  background: #fff0f7;
+  will-change: transform;
+}
+
+.win__chip-amount {
+  font-size: 26px;
+  font-weight: 900;
+}
+
+.win__chip-label {
+  font-size: 13px;
+  font-weight: 800;
+  color: #c9488a;
+}
+
+.win__buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.win__chips[hidden],
+.win__buttons[hidden] {
+  display: none;
+}
+
+.win__buttons .btn {
+  width: 100%;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+}
+
+/* One full-screen canvas for confetti (§2). Never takes taps. */
+.confetti {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 30;
+  pointer-events: none;
 }
 
 /* --- Speech bubble (§5.5) --- */
@@ -370,7 +462,7 @@ canvas {
 
 .tutorial__skip {
   position: absolute;
-  top: 7px;
+  top: 50px;
   right: 12px;
   z-index: 1;
   min-height: 32px;

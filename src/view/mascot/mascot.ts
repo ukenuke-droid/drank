@@ -7,6 +7,7 @@ import { FACE_ANCHORS } from '../../data/faces';
 import { criticalDamping, Spring } from '../anim';
 import type { PourTarget } from '../board';
 import { pokeSquash } from '../poke';
+import { happyWobble } from '../wobble';
 import { bodyGeometry, BodyView, type BodyGeometry } from './body';
 import { Face, type Expression } from './face';
 
@@ -64,6 +65,8 @@ export class Mascot {
   private pokeAt = -Infinity;
   private pokeFill = 0;
   private pokeTimer = 0;
+  /** Level complete: happy wobble start time (§6.4). */
+  private wobbleAt = -Infinity;
 
   constructor(color: string) {
     const uid = `mascot${nextUid++}`;
@@ -189,6 +192,16 @@ export class Mascot {
     this.ensureLoop();
   }
 
+  /**
+   * Level complete (§6.4): excited face (held until the next level) and a happy wobble,
+   * the belly swaying side to side with two small bounces.
+   */
+  celebrate(): void {
+    this.wobbleAt = performance.now();
+    this.setFace('excited');
+    this.ensureLoop();
+  }
+
   /** Wrong colour (§3.3): yuck face and a small head shake. */
   refuse(): Promise<void> {
     this.shakeAt = performance.now();
@@ -299,6 +312,11 @@ export class Mascot {
     this.swayAmp += ((swayOn ? 1 : 0) - this.swayAmp) * Math.min(1, dt * 1.5);
     if (this.swayAmp < 0.001 && !swayOn) this.swayAmp = 0;
     const sway = M.swayDeg * this.swayAmp * Math.sin((TAU * now) / M.swayMs);
-    this.sway.setAttribute('transform', `rotate(${sway.toFixed(3)} ${geo.cx} ${gy})`);
+    // Happy wobble (§6.4) on top of the sway, pivoting at his feet.
+    const wob = happyWobble(now - this.wobbleAt, this.reducedMotion);
+    this.sway.setAttribute(
+      'transform',
+      `translate(0 ${-wob.lift}) rotate(${(sway + wob.deg).toFixed(3)} ${geo.cx} ${gy})`,
+    );
   }
 }

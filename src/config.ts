@@ -8,7 +8,7 @@ export const PLAYER_NAME = 'Vicky';
 export const MASCOT_NAME = 'Little Lukas';
 
 /** Shown in Settings so Lukas can tell which build a phone has. */
-export const APP_VERSION = '0.5.0';
+export const APP_VERSION = '0.6.0';
 
 /** Units a bottle holds (§3.1). */
 export const CAPACITY = 4;
@@ -238,6 +238,40 @@ export const BOING = {
   /** Wobble (vibrato) rate and depth (fraction of the pitch). */
   wobbleHz: 14,
   wobbleDepth: 0.05,
+};
+
+/** Kisses earned at level completion (§8.1). The only way to earn them. */
+export const REWARDS = {
+  levelComplete: 10,
+  /** Extra on every level that is a multiple of this... */
+  bonusEvery: 10,
+  /** ...worth this much. */
+  bonusLevel: 20,
+  /** Extra the first time the tutorial (level 1) is finished. */
+  firstTutorial: 25,
+};
+
+/** Level complete (§6.4). Times in ms from the winning move. */
+export const CELEBRATE = {
+  /** Input is locked straight away; the celebration starts after this. */
+  startDelayMs: 300,
+  /** Confetti runs this long (§6.4), shorter with prefers-reduced-motion (§10). */
+  confettiMs: 2500,
+  confettiReducedMs: 900,
+  /** Happy wobble: belly sways side to side with two small bounces. */
+  wobbleMs: 1400,
+  wobbleDeg: 6,
+  wobbleBouncePx: 9,
+  /** "+10 😘" chips: first one appears this long after the banner, then one every staggerMs. */
+  rewardDelayMs: 700,
+  rewardStaggerMs: 450,
+  /** Each chip flies to the 😘 counter in this long; the counter then counts up. */
+  rewardFlyMs: 650,
+  countUpMs: 450,
+  /** Next Level / Menu appear this long after the last chip lands. */
+  buttonsDelayMs: 250,
+  /** How long the excited face is held. */
+  excitedMs: 3500,
 };
 
 /** Idle lines (§5.5): once per level each. */

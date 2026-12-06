@@ -1,11 +1,13 @@
 // Game screen (§6.2): HUD, mascot zone, board zone, Undo / Restart.
 // The view never changes level state itself: it goes through Session → core/rules.ts.
 import { playBoing } from '../../audio/sfx';
-import { ANIM, DEFAULT_COLOR_SET, IDLE, PLAYER_NAME, SPEECH, TUTORIAL } from '../../config';
+import { ANIM, CELEBRATE, DEFAULT_COLOR_SET, IDLE, PLAYER_NAME, SPEECH, TUTORIAL } from '../../config';
+import type { Reward } from '../../core/economy';
 import { canFeed, canPour, canSelect, isComplete, topColor } from '../../core/rules';
 import { getPalette } from '../../data/palettes';
 import type { Session } from '../../state/session';
 import { Board } from '../board';
+import { celebrate, createWinOverlay, KissCounter, stopConfetti } from '../celebrate';
 import { Mascot } from '../mascot/mascot';
 import { PokeTracker } from '../poke';
 import { Speech, type Tokens } from '../speech';
@@ -14,10 +16,12 @@ import { TutorialRunner, type TutorialEvent } from '../tutorialRunner';
 export interface GameHooks {
   /** After every move, undo and restart (the caller saves). */
   onChange(session: Session): void;
-  /** The level was just won (the caller records progress and saves). */
-  onWin(session: Session): void;
-  /** "Next Level" was tapped on the win card. */
+  /** The level was just won: the caller records progress, adds the kisses and saves. */
+  onWin(session: Session): Reward;
+  /** "Next Level" was tapped after the celebration. */
   onNext(): void;
+  /** The current 😘 total (HUD counter). */
+  kisses(): number;
   /** Voice blips switch (Settings). */
   blips(): boolean;
   /** Sound effects switch (Settings). */
@@ -48,7 +52,7 @@ export function createGameScreen(
     <header class="hud">
       <span class="hud__side"></span>
       <span class="hud__level">Level ${def.level}</span>
-      <span class="hud__side"></span>
+      <span class="hud__side hud__side--right"></span>
     </header>
     <section class="mascot-zone"></section>
     <section class="board-zone"></section>
@@ -56,20 +60,23 @@ export function createGameScreen(
       <button class="btn" data-action="undo" type="button">↶ Undo</button>
       <button class="btn" data-action="restart" type="button">⟲ Restart</button>
     </footer>
-    <div class="fx-layer"></div>
-    <div class="win" hidden>
-      <div class="win__card">
-        <p class="win__title">Great Job!!</p>
-        <button class="btn btn--primary" data-action="next" type="button">Next Level</button>
-      </div>
-    </div>`;
+    <div class="fx-layer"></div>`;
 
   const q = <T extends Element>(sel: string) => root.querySelector(sel) as T;
   const undoBtn = q<HTMLButtonElement>('[data-action="undo"]');
   const mascotZone = q<HTMLElement>('.mascot-zone');
   const boardZone = q<HTMLElement>('.board-zone');
   const fx = q<HTMLDivElement>('.fx-layer');
-  const winEl = q<HTMLDivElement>('.win');
+  const winEl = createWinOverlay();
+  root.append(winEl);
+  const counter = new KissCounter(hooks.kisses());
+  q<HTMLElement>('.hud__side--right').append(counter.el);
+  // Confetti from the previous level stops when this one appears.
+  stopConfetti();
+  /** Level complete: input is locked from the winning move on. */
+  let won = false;
+  /** Next Level / Menu are showing. */
+  let canLeave = false;
 
   const mascot = new Mascot(hex(def.drinkColor));
   mascotZone.append(mascot.el);
@@ -131,7 +138,7 @@ export function createGameScreen(
       return;
     }
     wasConnected = true;
-    if (busy || tutorial?.active || !winEl.hidden || document.visibilityState !== 'visible') return;
+    if (busy || won || tutorial?.active || document.visibilityState !== 'visible') return;
     const quiet = performance.now() - lastInput;
     if (!sleepySaid && quiet >= IDLE.sleepyMs) {
       sleepySaid = speech.trigger('sleepy', tokens);
@@ -163,14 +170,22 @@ export function createGameScreen(
     undoBtn.classList.remove('is-pulsing');
   }
 
+  /** Level complete (§6.4): lock input, wait 300 ms, then the celebration. */
   function checkWin(): void {
-    if (!session.won) return;
+    if (!session.won || won) return;
+    won = true;
     busy = true;
-    hooks.onWin(session);
-    // Placeholder win screen; the full celebration (§6.4) comes in M6.
+    deselect();
+    // Kisses are added and saved straight away (closing the app now keeps them).
+    const reward = hooks.onWin(session);
     setTimeout(() => {
-      winEl.hidden = false;
-    }, 300);
+      mascot.celebrate();
+      speech.trigger('win', tokens, { ignoreCooldown: true, face: false });
+      const colors = [...new Set(def.bottles.flat())].map(hex);
+      void celebrate({ overlay: winEl, counter, reward, colors }).then(() => {
+        canLeave = true;
+      });
+    }, CELEBRATE.startDelayMs);
   }
 
   async function doPour(from: number, to: number): Promise<void> {
@@ -332,8 +347,11 @@ export function createGameScreen(
   root.addEventListener('pointerdown', (e) => {
     const t = e.target as Element;
     const action = t.closest<HTMLElement>('[data-action]')?.dataset.action;
-    if (action === 'next') {
-      if (!winEl.hidden) hooks.onNext();
+    if (won) {
+      if (action === 'next' && canLeave) {
+        canLeave = false;
+        hooks.onNext();
+      }
       return;
     }
     if (busy) return;

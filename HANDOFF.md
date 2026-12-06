@@ -6,7 +6,48 @@ Updated at the end of every milestone. Read this together with `PROJECT.md`.
 - **Live:** https://ukenuke-droid.github.io/drank/
 - **Deploy:** every push to `main` runs `.github/workflows/deploy.yml` (npm ci → npm test → npm run build → GitHub Pages). Pages source is set to "GitHub Actions".
 
-## Current status: M5 done (pending the iPhone check below). Next: M6.
+## Current status: M6 done (pending the iPhone check below). Next: M7.
+
+## M6 — Level complete and kisses
+
+### What was built
+- **`src/core/economy.ts`** (pure, tested): `levelReward(level, firstTutorial)` → `{ parts, total }` with one part per reason (`level` +10, `tenth` +20 on every level that is a multiple of 10, `tutorial` +25 the first time level 1 is finished); store helpers for M7: `isOwned`, `canAfford`, `purchase(kisses, owned, { id, price })` → `{ ok: true, kisses, owned }` or `{ ok: false, reason: 'owned' | 'broke' }` (never mutates, never below 0). Values in `config.ts` `REWARDS`.
+- **Kisses saved**: `main.ts` `onWin` adds `reward.total` to `save.kisses` (with `tutorialDone`, `level`, `levelsCompleted`) and flushes at once, then returns the reward to the game screen. Kisses are only ever added there (§8.1: undo/restart can't farm them; a won level can't be replayed).
+- **😘 counter** in the HUD's right slot (`KissCounter` in `celebrate.ts`: white pill, emoji + number, tabular digits). The HUD is now a 3-column grid (left slot empty for M7's Home button).
+- **Win sequence** (§6.4), `game.ts` `checkWin()` + `src/view/celebrate.ts`:
+  1. Input locked on the winning move (`won` flag; only Next Level works afterwards, once it is showing). Wait 300 ms.
+  2. `mascot.celebrate()`: `excited` face (held until the next level) + **happy wobble** (`src/view/wobble.ts`, pure: two side-to-side sways of ±6° that die away, pivoting at his feet, and two small hops of up to 9 viewBox px; 1.4 s; half size with reduced motion). Drawn on the mascot's sway group, so it adds to the full-belly sway. He says a `win` line ("You did it, {name}!" / "Best drink ever!").
+  3. A white panel over the board (Little Lukas stays in view above it) with **"Great Job!!"** in pink that bounces in (scale 0.3 → 1.12 → 0.96 → 1, 650 ms). Confetti (`canvas-confetti`) on **one full-screen canvas** created once for the app (`.confetti`, pointer-events none): one big burst, then small bursts from both sides every 220 ms for **2.5 s**, in the level's own water colours. Cleared when the next level appears.
+  4. One chip per reward part ("+10 😘", "+20 😘 Level bonus!", "+25 😘 Tutorial bonus!") pops up in the panel, 450 ms apart, and flies in an arc to the counter (650 ms); each landing pops the counter and counts it up (450 ms). Count-ups queue, so two chips never fight.
+  5. The chips area closes and **Next Level** (primary) and **Menu** (disabled) slide in.
+- The M1 placeholder win card is gone. Types for canvas-confetti: `src/types/canvas-confetti.d.ts` (a small local `declare module`, only what is used). `canvas-confetti` ^1.9.4 is in `dependencies`.
+- **Tests**: `tests/economy.test.ts` (§8.1 values, normal / every-10th / first-tutorial rewards, purchase ok / broke / already owned / free / no mutation, wobble starts and ends at rest + sways both ways + exactly two bounces + smaller with reduced motion, celebration timeline order). 107 tests total.
+- `APP_VERSION` → **0.6.0** (also `package.json`).
+
+### Decisions
+- **Menu is disabled** (greyed out) until M7 builds the menu; simplest and honest. M7: enable it (remove `disabled` in `createWinOverlay()`, handle `data-action="menu"` in `game.ts`'s `won` branch next to `next`).
+- **Kisses are saved the moment the level is won**, before the celebration plays. Closing the app during the celebration keeps them and reopens on the next level (as in M2).
+- **The `win` line ignores the 6 s cooldown** (it is the payoff, 100% in §5.5, and a `drink`/`bottleDone` line a few seconds earlier would otherwise silence it). Its face is not taken from the trigger; `mascot.celebrate()` holds `excited` until the next level.
+- **Reward chips**: one chip per part (not one "+35" chip), so Vicky sees why she got the bonus. Labels "Level bonus!" (every 10th) and "Tutorial bonus!" are the only new text.
+- **Every-10th bonus** is for levels 10, 20, 30… (`level % 10 === 0`). Level 1 can never also be a 10th level.
+- **The first-tutorial bonus** is given when level 1 is won on a save with `tutorialDone: false`, also if the script was skipped (Skip only ends the script; finishing level 1 is what counts, §7). M7's Replay tutorial must not call `levelReward` (its hooks give nothing).
+- **Skip pill moved** to just under the HUD's right side (`top: 50px`, was 7px) because the 😘 counter now has that slot.
+- **Reduced motion** (§10): confetti 0.9 s with 40% of the pieces, banner fades instead of bouncing, wobble half size.
+- The win overlay has no background tint (it only catches taps); the panel is 94% white and sits at 41% of the screen height, so the board shows faintly underneath and Undo/Restart stay visible but do nothing.
+
+### Unfinished / notes for the next milestone
+- Nothing from M6's list is left. Verified in the browser at 390×844 (and the panel at 375×667): fresh save → Skip → won level 1 → chips "+10 😘" and "+25 😘 Tutorial bonus!", counter 0 → 35, `kisses: 35`, `tutorialDone: true`, `level: 2`; reload → counter 35 on level 2; won level 2 → "+10 😘" → 45; Next Level → level 3, overlay gone, confetti cleared; set `level: 10` in the save → won → "+10 😘", "+20 😘 Level bonus!" → 75; then level 11 → "+10 😘" only → 85. Screenshots looked right: excited face + "You did it, Vicky!", Little Lukas mid-hop, confetti in the level colours, a chip flying to the counter. No console errors. **Not checkable here: smoothness of the confetti, wobble and chip flight (background pane, throttled frames).** The first try found a real bug (a second count-up cancelled the first's frame loop, so the buttons never appeared); fixed by queueing count-ups, each with a timer fallback.
+- M7: the menu shows the same counter: `new KissCounter(save.kisses)` and append `.el`. Store purchases: `purchase(save.kisses, save.owned, item)` then copy `kisses`/`owned` into the save. Confetti can be reused for purchases with `runConfetti(colors, ms, reduced)` if wanted (not in the spec).
+- `?debug=1` "add 😘" (§11) is still not built (debug tools beyond the Face Tuner were never built). To test, edit `kisses` in the `sipsort.save` localStorage entry.
+
+### Check on the iPhone (Lukas)
+1. Close and reopen the app from the Home Screen (maybe twice) to get v0.6.0. Your 😘 counter (top right) starts at 0 on an existing save: kisses only come from levels won from now on.
+2. Win a level. About a third of a second after the last move: Little Lukas makes his excited face, wiggles side to side with two little hops, and says "You did it, Vicky!" or "Best drink ever!"; "Great Job!!" bounces in; confetti in the level's colours for about 2.5 s.
+3. "+10 😘" pops up and flies to the counter, which pops and counts up. Then **Next Level** and a grey **Menu** (the menu comes next milestone). Tap Next Level.
+4. On level 10, 20, 30…: a second chip "+20 😘 Level bonus!". (The "+25 😘 Tutorial bonus!" only shows on a fresh save's first level 1 win.)
+5. Win a level, then swipe the app away while the confetti is still going. Reopen: the counter keeps the new total and you are on the next level.
+6. Watch for: is the confetti smooth or does it stutter on the phone? Does the chip fly nicely to the counter (not off to the side, not hidden under the notch)? Is the wobble cute, not too much? Does the tutorial's Skip pill (under the counter) sit OK?
+
 
 ## M5 — Poke, tutorial, idle
 
