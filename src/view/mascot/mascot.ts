@@ -9,7 +9,9 @@ import type { PourTarget } from '../board';
 import { pokeSquash } from '../poke';
 import { happyWobble } from '../wobble';
 import { bodyGeometry, BodyView, type BodyGeometry } from './body';
+import { drawCosmetics } from './cosmetics';
 import { Face, type Expression } from './face';
+import type { Equipped } from '../../data/catalog';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const TAU = Math.PI * 2;
@@ -43,6 +45,9 @@ export class Mascot {
   private readonly torso: SVGGElement;
   private readonly neckPos: SVGGElement;
   private readonly headPos: SVGGElement;
+  /** Glasses + hat: they follow the face's hinged top piece. */
+  private readonly headTop: SVGGElement;
+  private headTopTransform = '';
   private readonly spring = new Spring(0, MASCOT.spring);
   private readonly reducedMotion: boolean;
 
@@ -99,7 +104,9 @@ export class Mascot {
     glasses.setAttribute('transform', `translate(0 ${this.face.toHead(0.5, FACE_ANCHORS.eyeY).y})`);
     const hat = g('slot slot--hat');
     hat.setAttribute('transform', `translate(0 ${this.face.toHead(0.5, FACE_ANCHORS.topY).y})`);
-    this.headPos.append(faceSlot, glasses, hat);
+    this.headTop = g('mascot__head-top');
+    this.headTop.append(glasses, hat);
+    this.headPos.append(faceSlot, this.headTop);
 
     this.sway.append(this.body.feet, this.torso, this.neckPos, this.headPos);
     this.el.append(this.body.shadow, this.sway);
@@ -108,6 +115,11 @@ export class Mascot {
     this.render(performance.now());
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.frame);
+  }
+
+  /** Show these cosmetics (hat, glasses, neck); anything not listed is taken off. */
+  setCosmetics(eq: Partial<Equipped>): void {
+    drawCosmetics(this.slots, eq);
   }
 
   /** Current belly value (follows the fill with a spring). */
@@ -285,6 +297,11 @@ export class Mascot {
     const fp = (now - this.flapAt) / SPEECH.flapCloseMs;
     const flap = fp >= 0 && fp < 1 ? (1 - fp) * (1 - fp) : 0;
     this.face.setMouthOpen(this.drinking ? 1 : Math.round(flap * 100) / 100);
+    const top = this.face.topTransform();
+    if (top !== this.headTopTransform) {
+      this.headTopTransform = top;
+      this.headTop.setAttribute('transform', top);
+    }
 
     // Idle breathing: scaleY 1.00 → 1.02 over 3 s, from the ground up; times the poke squash.
     const breath = (M.breathScale * (1 - Math.cos((TAU * now) / M.breathMs))) / 2;

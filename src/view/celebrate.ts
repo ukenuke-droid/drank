@@ -145,7 +145,7 @@ export function createWinOverlay(): HTMLElement {
       <div class="win__chips"></div>
       <div class="win__buttons" hidden>
         <button class="btn btn--primary win__next" data-action="next" type="button">Next Level</button>
-        <button class="btn win__menu" data-action="menu" type="button" disabled>Menu</button>
+        <button class="btn win__menu" data-action="menu" type="button">Menu</button>
       </div>
     </div>`;
   return el;

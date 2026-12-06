@@ -233,6 +233,17 @@ export class Face {
     return this.toHead(fx, fy);
   }
 
+  /**
+   * The hinged top piece's rotation (head-local), so hats and glasses ride along with his
+   * hair and eyes when the mouth flaps. '' when the mouth is shut.
+   */
+  topTransform(): string {
+    const p = this.sprite()?.params;
+    if (!p || !this.open) return '';
+    const h = this.toHead(p.hingeX, p.mouthY);
+    return `rotate(${(-p.flapAngle * this.open).toFixed(2)} ${h.x.toFixed(2)} ${h.y.toFixed(2)})`;
+  }
+
   /** Image fractions → head-local units. */
   toHead(fx: number, fy: number): { x: number; y: number } {
     return { x: FACE_BOX.x + fx * FACE_BOX.size, y: FACE_BOX.y + fy * FACE_BOX.size };

@@ -1,17 +1,21 @@
 // Game screen (§6.2): HUD, mascot zone, board zone, Undo / Restart.
 // The view never changes level state itself: it goes through Session → core/rules.ts.
-import { playBoing } from '../../audio/sfx';
-import { ANIM, CELEBRATE, DEFAULT_COLOR_SET, IDLE, PLAYER_NAME, SPEECH, TUTORIAL } from '../../config';
+import { ANIM, CELEBRATE, DEFAULT_BACKGROUND, DEFAULT_COLOR_SET, IDLE, PLAYER_NAME, SPEECH, TUTORIAL } from '../../config';
 import type { Reward } from '../../core/economy';
 import { canFeed, canPour, canSelect, isComplete, topColor } from '../../core/rules';
+import type { Equipped } from '../../data/catalog';
 import { getPalette } from '../../data/palettes';
 import type { Session } from '../../state/session';
+import { applyBackground } from '../backgrounds';
 import { Board } from '../board';
 import { celebrate, createWinOverlay, KissCounter, stopConfetti } from '../celebrate';
 import { Mascot } from '../mascot/mascot';
-import { PokeTracker } from '../poke';
+import { createPoker } from '../pokeReaction';
 import { Speech, type Tokens } from '../speech';
 import { TutorialRunner, type TutorialEvent } from '../tutorialRunner';
+
+const HOME_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3.5 11.2 12 4l8.5 7.2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 10v8.5a1.5 1.5 0 0 0 1.5 1.5H10v-5h4v5h2.5a1.5 1.5 0 0 0 1.5-1.5V10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/></svg>';
 
 export interface GameHooks {
   /** After every move, undo and restart (the caller saves). */
@@ -28,9 +32,13 @@ export interface GameHooks {
   sfx(): boolean;
   /** His belly was poked (the caller counts stats.pokes and saves). */
   onPoke(): void;
+  /** The HUD's Home button, or Menu on the win card: back to the main menu. */
+  onHome(): void;
 }
 
 export interface GameOptions {
+  /** What is equipped (background, colour set, cosmetics). Defaults to the free ones. */
+  look?: Equipped;
   /** Run the scripted tutorial (§7) on this level (TUTORIAL_LEVEL, no moves made yet). */
   tutorial?: boolean;
   /** The tutorial script ended: finished = played to the end, false = skipped. */
@@ -42,7 +50,8 @@ export function createGameScreen(
   hooks: GameHooks,
   opts: GameOptions = {},
 ): HTMLElement {
-  const palette = getPalette(DEFAULT_COLOR_SET);
+  const look: Equipped = opts.look ?? { background: DEFAULT_BACKGROUND, colorSet: DEFAULT_COLOR_SET };
+  const palette = getPalette(look.colorSet);
   const def = session.def;
   const hex = (c: number) => palette.colors[c]?.hex ?? '#999';
 
@@ -50,7 +59,7 @@ export function createGameScreen(
   root.className = 'game';
   root.innerHTML = `
     <header class="hud">
-      <span class="hud__side"></span>
+      <span class="hud__side"><button class="hud-btn" data-action="home" type="button" aria-label="Home">${HOME_ICON}</button></span>
       <span class="hud__level">Level ${def.level}</span>
       <span class="hud__side hud__side--right"></span>
     </header>
@@ -62,6 +71,7 @@ export function createGameScreen(
     </footer>
     <div class="fx-layer"></div>`;
 
+  applyBackground(root, look.background);
   const q = <T extends Element>(sel: string) => root.querySelector(sel) as T;
   const undoBtn = q<HTMLButtonElement>('[data-action="undo"]');
   const mascotZone = q<HTMLElement>('.mascot-zone');
@@ -79,6 +89,7 @@ export function createGameScreen(
   let canLeave = false;
 
   const mascot = new Mascot(hex(def.drinkColor));
+  mascot.setCosmetics(look);
   mascotZone.append(mascot.el);
   const board = new Board(def, palette, fx);
   boardZone.append(board.el);
@@ -98,7 +109,6 @@ export function createGameScreen(
   let almostFullSaid = fillT() >= SPEECH.almostFullAt;
   let selected: number | null = null;
   let busy = false;
-  const pokes = new PokeTracker();
   // Idle clock (§5.5 idle / sleepy).
   let lastInput = performance.now();
   let idleSaid = false;
@@ -292,19 +302,7 @@ export function createGameScreen(
   }
 
   /** Belly poke (§5.6): squash + jiggle, surprised → giggle, boing, maybe a line. */
-  function poke(): void {
-    const full = fillT() >= 1;
-    mascot.poke();
-    if (hooks.sfx()) playBoing(fillT());
-    hooks.onPoke();
-    const line = pokes.poke(performance.now(), full);
-    const said = speech.trigger(line.trigger, tokens, {
-      chance: line.chance,
-      ignoreCooldown: line.ignoreCooldown,
-      face: false, // the poke runs its own faces
-    });
-    if (said) pokes.said(line.trigger);
-  }
+  const poke = createPoker({ mascot, speech, tokens, fill: fillT, sfx: hooks.sfx, onPoke: hooks.onPoke });
 
   function tapMascot(t: Element): void {
     if (selected === null) {
@@ -348,12 +346,15 @@ export function createGameScreen(
     const t = e.target as Element;
     const action = t.closest<HTMLElement>('[data-action]')?.dataset.action;
     if (won) {
-      if (action === 'next' && canLeave) {
+      if ((action === 'next' || action === 'menu' || action === 'home') && canLeave) {
         canLeave = false;
-        hooks.onNext();
+        if (action === 'next') hooks.onNext();
+        else hooks.onHome();
       }
       return;
     }
+    // Home is always fine: every move is already saved the moment it is made.
+    if (action === 'home') return hooks.onHome();
     if (busy) return;
     if (action === 'undo') return undo();
     if (action === 'restart') return restart();

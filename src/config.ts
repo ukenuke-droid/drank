@@ -8,12 +8,12 @@ export const PLAYER_NAME = 'Vicky';
 export const MASCOT_NAME = 'Little Lukas';
 
 /** Shown in Settings so Lukas can tell which build a phone has. */
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.7.0';
 
 /** Units a bottle holds (§3.1). */
 export const CAPACITY = 4;
 
-/** Active water colour set until the store exists (M7). See data/palettes.ts. */
+/** The free default water colour set (§8.2); the equipped one is in the save. See data/palettes.ts. */
 export const DEFAULT_COLOR_SET = 'classic';
 
 /**

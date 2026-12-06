@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Star Shades: two chubby star lenses, dark and glossy, golden frames. Anchor = (100,100). -->
+  <defs>
+    <linearGradient id="lens" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5B3C8F"/>
+      <stop offset="1" stop-color="#2D2150"/>
+    </linearGradient>
+    <!-- star, outer radius 46, inner 29, one point up -->
+    <path id="s" d="M0 -46 L17.0 -23.5 L43.7 -14.2 L27.6 9.0 L27.0 37.2 L0 29 L-27.0 37.2 L-27.6 9.0 L-43.7 -14.2 L-17.0 -23.5 Z"/>
+    <clipPath id="cl"><use href="#s" transform="translate(52 104)"/></clipPath>
+    <clipPath id="cr"><use href="#s" transform="translate(148 104)"/></clipPath>
+  </defs>
+  <!-- bridge -->
+  <path d="M86 96 Q100 86 114 96" fill="none" stroke="#4A3A50" stroke-width="13" stroke-linecap="round"/>
+  <path d="M86 96 Q100 86 114 96" fill="none" stroke="#FFC93C" stroke-width="7" stroke-linecap="round"/>
+  <!-- frames (outline, gold) -->
+  <g stroke-linejoin="round">
+    <use href="#s" transform="translate(52 104)" fill="#4A3A50" stroke="#4A3A50" stroke-width="20"/>
+    <use href="#s" transform="translate(148 104)" fill="#4A3A50" stroke="#4A3A50" stroke-width="20"/>
+    <use href="#s" transform="translate(52 104)" fill="#FFC93C" stroke="#FFC93C" stroke-width="12"/>
+    <use href="#s" transform="translate(148 104)" fill="#FFC93C" stroke="#FFC93C" stroke-width="12"/>
+    <use href="#s" transform="translate(52 104)" fill="url(#lens)"/>
+    <use href="#s" transform="translate(148 104)" fill="url(#lens)"/>
+  </g>
+  <!-- shine -->
+  <g fill="#fff">
+    <path clip-path="url(#cl)" d="M14 92 L52 56 L64 56 L18 102 Z" opacity="0.45"/>
+    <path clip-path="url(#cr)" d="M110 92 L148 56 L160 56 L114 102 Z" opacity="0.45"/>
+    <path d="M68 118 l3 -8 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 Z" opacity="0.95"/>
+    <path d="M164 118 l3 -8 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 Z" opacity="0.95"/>
+  </g>
+</svg>

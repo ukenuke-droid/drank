@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Cosy Scarf: chunky striped knit around the neck with a tail and fringe. Anchor = (100,100). -->
+  <defs>
+    <clipPath id="band"><path d="M14 84 Q100 112 186 84 Q194 104 184 124 Q100 156 16 124 Q6 104 14 84 Z"/></clipPath>
+    <clipPath id="tail"><path d="M118 112 L156 112 L164 178 L128 182 Z"/></clipPath>
+  </defs>
+  <!-- tail (hangs in front) is drawn after the band -->
+  <path d="M14 84 Q100 112 186 84 Q194 104 184 124 Q100 156 16 124 Q6 104 14 84 Z" fill="#4A3A50" stroke="#4A3A50" stroke-width="14" stroke-linejoin="round"/>
+  <path d="M14 84 Q100 112 186 84 Q194 104 184 124 Q100 156 16 124 Q6 104 14 84 Z" fill="#E8505B"/>
+  <g clip-path="url(#band)" fill="#FFF3E2">
+    <path d="M30 60 L48 60 L40 170 L22 170 Z"/>
+    <path d="M70 60 L88 60 L84 170 L66 170 Z"/>
+    <path d="M112 60 L130 60 L134 170 L116 170 Z"/>
+    <path d="M152 60 L170 60 L178 170 L160 170 Z"/>
+  </g>
+  <!-- knit ridges -->
+  <path clip-path="url(#band)" d="M10 104 Q100 134 190 104" fill="none" stroke="#B83A45" stroke-width="3" stroke-dasharray="6 6" opacity="0.6"/>
+  <path d="M30 98 Q60 110 92 112" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity="0.35"/>
+  <!-- fringe -->
+  <g stroke="#4A3A50" stroke-width="9" stroke-linecap="round">
+    <path d="M132 180 V194"/><path d="M142 179 V193"/><path d="M152 178 V192"/><path d="M161 177 V190"/>
+  </g>
+  <g stroke="#E8505B" stroke-width="4" stroke-linecap="round">
+    <path d="M132 180 V194"/><path d="M142 179 V193"/><path d="M152 178 V192"/><path d="M161 177 V190"/>
+  </g>
+  <!-- tail -->
+  <path d="M118 112 L156 112 L164 178 L128 182 Z" fill="#4A3A50" stroke="#4A3A50" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M118 112 L156 112 L164 178 L128 182 Z" fill="#E8505B"/>
+  <g clip-path="url(#tail)" fill="#FFF3E2">
+    <path d="M110 128 L170 124 L170 138 L110 142 Z"/>
+    <path d="M110 156 L170 152 L170 166 L110 170 Z"/>
+  </g>
+</svg>

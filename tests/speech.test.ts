@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { blipFrequency, isBlipChar } from '../src/audio/blips';
 import { BLIP, PLAYER_NAME, SPEECH, SPEECH_TRIGGERS } from '../src/config';
-import { CLASSIC } from '../src/data/palettes';
+import { PALETTES } from '../src/data/palettes';
 import { PHRASES, type Trigger } from '../src/data/phrases';
 import { fillTokens, maySpeak, pickLine, typeSchedule } from '../src/view/speech';
 
@@ -13,7 +13,7 @@ describe('phrases (§5.5)', () => {
   });
 
   it('every line fits in 60 characters with the longest names', () => {
-    const longest = CLASSIC.colors.reduce((a, c) => (c.name.length > a.length ? c.name : a), '');
+    const longest = PALETTES.flatMap((p) => p.colors).reduce((a, c) => (c.name.length > a.length ? c.name : a), '');
     for (const [trigger, lines] of Object.entries(PHRASES)) {
       expect(lines.length, trigger).toBeGreaterThan(0);
       for (const l of lines) {

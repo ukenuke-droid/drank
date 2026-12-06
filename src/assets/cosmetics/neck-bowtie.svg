@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Bow Tie: pink with white polka dots and a puffy knot. Anchor = (100,100). -->
+  <defs>
+    <clipPath id="w"><path d="M100 100 C80 76 44 58 30 66 C18 74 18 126 30 134 C44 142 80 124 100 100 C120 76 156 58 170 66 C182 74 182 126 170 134 C156 142 120 124 100 100 Z"/></clipPath>
+  </defs>
+  <path d="M100 100 C80 76 44 58 30 66 C18 74 18 126 30 134 C44 142 80 124 100 100 C120 76 156 58 170 66 C182 74 182 126 170 134 C156 142 120 124 100 100 Z" fill="#4A3A50" stroke="#4A3A50" stroke-width="16" stroke-linejoin="round"/>
+  <path d="M100 100 C80 76 44 58 30 66 C18 74 18 126 30 134 C44 142 80 124 100 100 C120 76 156 58 170 66 C182 74 182 126 170 134 C156 142 120 124 100 100 Z" fill="#FF6F9C"/>
+  <g clip-path="url(#w)">
+    <g fill="#fff" opacity="0.9">
+      <circle cx="40" cy="84" r="6"/><circle cx="60" cy="104" r="6"/><circle cx="38" cy="118" r="5"/><circle cx="66" cy="80" r="4"/>
+      <circle cx="160" cy="84" r="6"/><circle cx="140" cy="104" r="6"/><circle cx="162" cy="118" r="5"/><circle cx="134" cy="80" r="4"/>
+    </g>
+    <path d="M10 140 L190 140 L190 160 L10 160 Z M30 130 Q60 118 90 108" fill="none" stroke="#D94C7E" stroke-width="7" opacity="0.5"/>
+    <path d="M28 76 Q40 70 56 76" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity="0.6"/>
+  </g>
+  <!-- folds -->
+  <g fill="none" stroke="#C93F70" stroke-width="4" stroke-linecap="round">
+    <path d="M78 92 Q66 100 78 108"/>
+    <path d="M122 92 Q134 100 122 108"/>
+  </g>
+  <!-- knot -->
+  <rect x="84" y="82" width="32" height="36" rx="12" fill="#E8457E" stroke="#4A3A50" stroke-width="6"/>
+  <path d="M92 90 Q96 86 102 88" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
+</svg>

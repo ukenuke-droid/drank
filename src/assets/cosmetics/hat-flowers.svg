@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Flower Crown: a leafy vine with a row of little flowers. Anchor = (100,100). -->
+  <defs>
+    <g id="leaf"><path d="M0 0 C6 -10 18 -12 26 -8 C20 2 8 6 0 0 Z"/></g>
+  </defs>
+  <!-- vine (back half peeking behind the head is skipped: front only) -->
+  <path d="M10 104 Q100 142 190 104" fill="none" stroke="#4A3A50" stroke-width="13" stroke-linecap="round"/>
+  <path d="M10 104 Q100 142 190 104" fill="none" stroke="#6CC070" stroke-width="7" stroke-linecap="round"/>
+  <!-- leaves -->
+  <g fill="#7ED37F" stroke="#4A3A50" stroke-width="4" stroke-linejoin="round">
+    <use href="#leaf" transform="translate(22 110) rotate(140)"/>
+    <use href="#leaf" transform="translate(46 122) rotate(30)"/>
+    <use href="#leaf" transform="translate(80 130) rotate(160)"/>
+    <use href="#leaf" transform="translate(120 130) rotate(20)"/>
+    <use href="#leaf" transform="translate(154 122) rotate(150)"/>
+    <use href="#leaf" transform="translate(178 110) rotate(40)"/>
+  </g>
+  <!-- flowers: 5 round petals, outline underlay, then petals, then centre -->
+  <g stroke-linejoin="round">
+    <g transform="translate(18 102) scale(0.8)">
+      <g fill="#4A3A50" stroke="#4A3A50" stroke-width="9"><circle cx="0" cy="-12" r="10"/><circle cx="11.4" cy="-3.7" r="10"/><circle cx="7" cy="9.7" r="10"/><circle cx="-7" cy="9.7" r="10"/><circle cx="-11.4" cy="-3.7" r="10"/></g>
+      <g fill="#FFFFFF"><circle cx="0" cy="-12" r="10"/><circle cx="11.4" cy="-3.7" r="10"/><circle cx="7" cy="9.7" r="10"/><circle cx="-7" cy="9.7" r="10"/><circle cx="-11.4" cy="-3.7" r="10"/></g>
+      <circle r="7" fill="#FFD34D" stroke="#4A3A50" stroke-width="3"/>
+    </g>
+    <g transform="translate(52 118) scale(0.95)">
+      <g fill="#4A3A50" stroke="#4A3A50" stroke-width="9"><circle cx="0" cy="-12" r="10"/><circle cx="11.4" cy="-3.7" r="10"/><circle cx="7" cy="9.7" r="10"/><circle cx="-7" cy="9.7" r="10"/><circle cx="-11.4" cy="-3.7" r="10"/></g>
+      <g fill="#C7A6F5"><circle cx="0" cy="-12" r="10"/><circle cx="11.4" cy="-3.7" r="10"/><circle cx="7" cy="9.7" r="10"/><circle cx="-7" cy="9.7" r="10"/><circle cx="-11.4" cy="-3.7" r="10"/></g>
+      <circle r="7" fill="#FFF3B0" stroke="#4A3A50" stroke-width="3"/>
+    </g>
+    <g transform="translate(100 124) scale(1.2)">
+      <g fill="#4A3A50" stroke="#4A3A50" stroke-width="8"><circle cx="0" cy="-12" r="10"/><circle cx="11.4" cy="-3.7" r="10"/><circle cx="7" cy="9.7" r="10"/><circle cx="-7" cy="9.7" r="10"/><circle cx="-11.4" cy="-3.7" r="10"/></g>
+      <g fill="#FF8FB8"><circle cx="0" cy="-12" r="10"/><circle cx="11.4" cy="-3.7" r="10"/><circle cx="7" cy="9.7" r="10"/><circle cx="-7" cy="9.7" r="10"/><circle cx="-11.4" cy="-3.7" r="10"/></g>
+      <g fill="#FFC2D9"><circle cx="0" cy="-12" r="5"/><circle cx="11.4" cy="-3.7" r="5"/><circle cx="7" cy="9.7" r="5"/><circle cx="-7" cy="9.7" r="5"/><circle cx="-11.4" cy="-3.7" r="5"/></g>
+      <circle r="7" fill="#FFD34D" stroke="#4A3A50" stroke-width="2.5"/>
+    </g>
+    <g transform="translate(148 118) scale(0.95)">
+      <g fill="#4A3A50" stroke="#4A3A50" stroke-width="9"><circle cx="0" cy="-12" r="10"/><circle cx="11.4" cy="-3.7" r="10"/><circle cx="7" cy="9.7" r="10"/><circle cx="-7" cy="9.7" r="10"/><circle cx="-11.4" cy="-3.7" r="10"/></g>
+      <g fill="#FFD966"><circle cx="0" cy="-12" r="10"/><circle cx="11.4" cy="-3.7" r="10"/><circle cx="7" cy="9.7" r="10"/><circle cx="-7" cy="9.7" r="10"/><circle cx="-11.4" cy="-3.7" r="10"/></g>
+      <circle r="7" fill="#FF9F5A" stroke="#4A3A50" stroke-width="3"/>
+    </g>
+    <g transform="translate(182 102) scale(0.8)">
+      <g fill="#4A3A50" stroke="#4A3A50" stroke-width="9"><circle cx="0" cy="-12" r="10"/><circle cx="11.4" cy="-3.7" r="10"/><circle cx="7" cy="9.7" r="10"/><circle cx="-7" cy="9.7" r="10"/><circle cx="-11.4" cy="-3.7" r="10"/></g>
+      <g fill="#FFB38A"><circle cx="0" cy="-12" r="10"/><circle cx="11.4" cy="-3.7" r="10"/><circle cx="7" cy="9.7" r="10"/><circle cx="-7" cy="9.7" r="10"/><circle cx="-11.4" cy="-3.7" r="10"/></g>
+      <circle r="7" fill="#FFF3B0" stroke="#4A3A50" stroke-width="3"/>
+    </g>
+  </g>
+  <!-- little buds between -->
+  <g fill="#FF8FB8" stroke="#4A3A50" stroke-width="3">
+    <circle cx="76" cy="128" r="5"/><circle cx="124" cy="128" r="5"/><circle cx="34" cy="114" r="4"/><circle cx="166" cy="114" r="4"/>
+  </g>
+</svg>
