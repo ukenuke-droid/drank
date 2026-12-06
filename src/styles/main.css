@@ -66,44 +66,168 @@ canvas {
   touch-action: manipulation;
 }
 
-/* --- M0 placeholder screen --- */
+/* --- Game screen (§6.2) --- */
 
-.shell {
+.game {
+  position: relative;
   flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  /* Soft Sky, the default background (§8.3). */
+  background: linear-gradient(180deg, #cfe8ff 0%, #fde1ee 100%);
+}
+
+.hud {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  padding: 0 16px;
+}
+
+.hud__side {
+  width: 44px;
+}
+
+.hud__level {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.mascot-zone {
+  flex: 34 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 0;
+}
+
+.jar {
+  height: 100%;
+  max-height: 260px;
+  aspect-ratio: 1;
+  overflow: visible;
+  cursor: pointer;
+}
+
+.board-zone {
+  flex: 48 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.board {
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+
+.board__row {
+  display: flex;
   justify-content: center;
-  gap: 16px;
-  padding: 24px;
-  text-align: center;
-  background: linear-gradient(180deg, #cfe8ff 0%, #fde1ee 100%);
-  border-radius: 0;
+  gap: var(--bottle-gap, 12px);
 }
 
-.shell__mascot {
-  width: min(55vw, 220px);
+.bottle {
+  /* Hit area: the bottle plus room above it for the lift. */
+  padding: var(--bottle-pad, 26px) 2px 6px;
+  cursor: pointer;
+}
+
+.bottle__svg {
+  display: block;
+  width: var(--bottle-w, 56px);
   height: auto;
+  aspect-ratio: 64 / 220;
+  overflow: visible;
+  will-change: transform;
 }
 
-.shell__title {
-  margin: 0;
-  font-size: 44px;
-  font-weight: 800;
-  letter-spacing: 0.5px;
+.bottle.is-moving {
+  position: relative;
+  z-index: 5;
 }
 
-.shell__sub {
-  margin: 0;
-  font-size: 18px;
-  opacity: 0.75;
-}
-
-.shell__version {
+.stream {
   position: absolute;
-  bottom: calc(var(--safe-bottom) + 8px);
-  left: 0;
-  right: 0;
-  font-size: 12px;
-  opacity: 0.45;
+  border-radius: 999px;
+  transform-origin: 50% 0%;
+  transform: scaleY(0);
+}
+
+.fx-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.controls {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  padding: 10px 16px 14px;
+}
+
+.btn {
+  min-width: 132px;
+  min-height: 56px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 28px;
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 19px;
+  font-weight: 800;
+  box-shadow: 0 4px 0 rgba(58, 46, 63, 0.15);
+  touch-action: manipulation;
+}
+
+.btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 rgba(58, 46, 63, 0.15);
+}
+
+.btn--primary {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+/* Placeholder win screen; the full celebration (§6.4) comes in M6. */
+.win {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(253, 243, 248, 0.6);
+}
+
+.win[hidden] {
+  display: none;
+}
+
+.win__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: 28px 32px;
+  border-radius: 28px;
+  background: #ffffff;
+  box-shadow: 0 10px 30px rgba(58, 46, 63, 0.15);
+}
+
+.win__title {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 900;
 }

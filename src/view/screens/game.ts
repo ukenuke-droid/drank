@@ -1,3 +1,195 @@
-// Game screen (§6.2).
-// Placeholder (M0). Built in M1.
-export {};
+// Game screen (§6.2): HUD, mascot zone, board zone, Undo / Restart.
+// The view never changes level state itself: it goes through Session → core/rules.ts.
+import { ANIM, DEFAULT_COLOR_SET } from '../../config';
+import { canFeed, canPour, canSelect, isComplete, topColor } from '../../core/rules';
+import type { LevelDef } from '../../core/types';
+import { getPalette } from '../../data/palettes';
+import { Session } from '../../state/session';
+import { Board } from '../board';
+import { PlaceholderJar } from '../mascot/mascot';
+
+export function createGameScreen(def: LevelDef): HTMLElement {
+  const palette = getPalette(DEFAULT_COLOR_SET);
+  const session = new Session(def);
+  const hex = (c: number) => palette.colors[c]?.hex ?? '#999';
+
+  const root = document.createElement('main');
+  root.className = 'game';
+  root.innerHTML = `
+    <header class="hud">
+      <span class="hud__side"></span>
+      <span class="hud__level">Level ${def.level}</span>
+      <span class="hud__side"></span>
+    </header>
+    <section class="mascot-zone"></section>
+    <section class="board-zone"></section>
+    <footer class="controls">
+      <button class="btn" data-action="undo" type="button">↶ Undo</button>
+      <button class="btn" data-action="restart" type="button">⟲ Restart</button>
+    </footer>
+    <div class="fx-layer"></div>
+    <div class="win" hidden>
+      <div class="win__card">
+        <p class="win__title">Great Job!!</p>
+        <button class="btn btn--primary" data-action="again" type="button">Play again</button>
+      </div>
+    </div>`;
+
+  const q = <T extends Element>(sel: string) => root.querySelector(sel) as T;
+  const mascotZone = q<HTMLElement>('.mascot-zone');
+  const boardZone = q<HTMLElement>('.board-zone');
+  const fx = q<HTMLDivElement>('.fx-layer');
+  const winEl = q<HTMLDivElement>('.win');
+
+  const jar = new PlaceholderJar(hex(def.drinkColor));
+  mascotZone.append(jar.el);
+  const board = new Board(def, palette, fx);
+  boardZone.append(board.el);
+  board.render(session.state);
+
+  let selected: number | null = null;
+  let busy = false;
+
+  const fillT = () => session.state.drunk / def.drinkUnits;
+
+  function deselect(): void {
+    if (selected === null) return;
+    board.setLifted(selected, false);
+    selected = null;
+  }
+
+  function checkWin(): void {
+    if (!session.won) return;
+    busy = true;
+    // Placeholder win screen; the full celebration (§6.4) comes in M6.
+    setTimeout(() => {
+      winEl.hidden = false;
+    }, 300);
+  }
+
+  async function doPour(from: number, to: number): Promise<void> {
+    const before = session.state.bottles[to].length;
+    const color = hex(topColor(session.state.bottles[from])!);
+    const result = session.pour(from, to);
+    if (!result) return;
+    // The move is committed; the board still shows the old contents until the stream starts.
+    const after = session.state;
+    busy = true;
+    selected = null;
+    await board.pourTo(
+      from,
+      board.pourTarget(to, after.bottles[to].length),
+      color,
+      result.move.count,
+      {
+        moveMs: ANIM.pourMoveMs,
+        streamMs: ANIM.pourStreamMs,
+        returnMs: ANIM.pourReturnMs,
+        tiltDeg: ANIM.pourTiltDeg,
+        arc: 0,
+      },
+      () => {
+        board.renderBottle(to, after);
+        board.growUnits(to, before, ANIM.pourStreamMs);
+      },
+    );
+    board.renderBottle(from, session.state);
+    busy = false;
+    if (isComplete(session.state.bottles[to], def)) board.playComplete(to);
+    checkWin();
+  }
+
+  async function doFeed(from: number): Promise<void> {
+    const result = session.feed(from);
+    if (!result) return;
+    busy = true;
+    selected = null;
+    await board.pourTo(
+      from,
+      jar.mouthTarget(),
+      hex(def.drinkColor),
+      result.move.count,
+      {
+        moveMs: ANIM.feedMoveMs,
+        streamMs: ANIM.feedStreamMs,
+        returnMs: ANIM.feedReturnMs,
+        tiltDeg: ANIM.feedTiltDeg,
+        arc: 40,
+      },
+      () => jar.setFill(fillT()),
+    );
+    board.renderBottle(from, session.state);
+    busy = false;
+    checkWin();
+  }
+
+  function tapBottle(i: number): void {
+    if (selected === null) {
+      if (!canSelect(session.state, def, i)) return;
+      selected = i;
+      board.setLifted(i, true);
+      return;
+    }
+    if (selected === i) {
+      deselect();
+      return;
+    }
+    const from = selected;
+    if (canPour(session.state, def, from, i)) {
+      void doPour(from, i);
+    } else {
+      deselect();
+      void board.shake(i);
+    }
+  }
+
+  function tapMascot(): void {
+    if (selected === null) return; // Poking comes in M5.
+    const from = selected;
+    if (canFeed(session.state, def, from)) {
+      void doFeed(from);
+    } else {
+      deselect();
+      void jar.refuse();
+    }
+  }
+
+  function undo(): void {
+    deselect();
+    const move = session.undo();
+    if (!move) return;
+    board.render(session.state);
+    if (move.to === 'guy') jar.setFill(fillT());
+  }
+
+  function restart(): void {
+    deselect();
+    session.restart();
+    board.render(session.state);
+    jar.setFill(0);
+  }
+
+  root.addEventListener('pointerdown', (e) => {
+    const t = e.target as Element;
+    const action = t.closest<HTMLElement>('[data-action]')?.dataset.action;
+    if (action === 'again') {
+      winEl.hidden = true;
+      restart();
+      busy = false;
+      return;
+    }
+    if (busy) return;
+    if (action === 'undo') return undo();
+    if (action === 'restart') return restart();
+    const bottle = t.closest<HTMLElement>('[data-bottle]');
+    if (bottle) return tapBottle(Number(bottle.dataset.bottle));
+    if (t.closest('[data-mascot]')) return tapMascot();
+    deselect();
+  });
+
+  new ResizeObserver(() => {
+    board.layout(boardZone.clientWidth, boardZone.clientHeight);
+  }).observe(boardZone);
+
+  return root;
+}
