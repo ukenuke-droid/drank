@@ -6,7 +6,43 @@ Updated at the end of every milestone. Read this together with `PROJECT.md`.
 - **Live:** https://ukenuke-droid.github.io/drank/
 - **Deploy:** every push to `main` runs `.github/workflows/deploy.yml` (npm ci → npm test → npm run build → GitHub Pages). Pages source is set to "GitHub Actions".
 
-## Current status: M1 done (pending the iPhone check below). Next: M2.
+## Current status: M2 done (pending the iPhone check below). Next: M3.
+
+## M2 — Endless levels and saving
+
+### What was built
+- **`src/core/rng.ts`**: `mulberry32(seed)`, `hash(...ints)` (murmur3-style mix → unsigned 32-bit seed), `randInt`, Fisher–Yates `shuffle`.
+- **`src/config.ts`**: `SEED_BASE`, `PALETTE_SIZE = 10`, the §4.1 table as `DIFFICULTY` (rows with `minLevel`), `GEN_MAX_ATTEMPTS = 50`, `SOLVER_MAX_STATES = 150000`, `SOLVER_MAX_MS = 250`, `PREGEN_DELAY_MS = 500`, `SAVE_KEY = 'sipsort.save'`, `SAVE_DEBOUNCE_MS = 200`, `DEFAULT_BACKGROUND = 'bg-sky'`. `APP_VERSION` → **0.2.0** (also `package.json`).
+- **`src/core/generator.ts`**: `generateLevel(n)` exactly as §4.2 (level 1 = `TUTORIAL_LEVEL`; seed `hash(SEED_BASE, n, attempt)`; pick `sort+1` distinct ids, one is the drink colour; shuffle units, deal 4 per bottle, append empties; reject solid bottles, fewer than `2 × filledBottles` colour changes, or solver failure; after 50 failures drop one sort colour). Also `difficultyFor(n)`, `colourChanges`, `buildCandidate`, `rejectReason`.
+- **`src/core/solver.ts`**: `solve(def, start?, opts?)` → `{ moves, visited, overBudget }`. DFS + visited set, canonical key (sorted bottle strings + `#drunk`), forced feed, the three §4.3 prunings, budget 150k states / 250 ms. Tries pours onto matching colours before the (first) empty bottle. Moves use the real bottle indices, so they can be replayed with `rules.ts` (hint feature later).
+- **`src/state/save.ts`**: `SaveV1` (§9 shape), `defaultSave()`, `migrate(raw)` (v1 read field by field: any malformed field falls back to its default, a malformed `session` is dropped; unknown version / non-object → null), `loadSave(storage?)` (missing/corrupt → fresh save; all reads in try/catch), `writeSave` (try/catch, returns false on failure), `Saver` (200 ms debounce, latest wins, `flush()`), `requestPersistentStorage()` (`navigator.storage.persist()`, never throws). Storage is injectable for tests.
+- **`src/state/session.ts`**: `Session.resume(def, saved)` and `session.toSave()`. Resume checks the saved session fits the level (same level, same bottle count, capacity, and undoing every saved move must lead back exactly to the level's start); otherwise the level starts fresh. Also `getLevel(n)` (cached generator) and `pregenerateLevel(n, delay)` (a `setTimeout` after the level starts).
+- **`src/main.ts`**: loads the save, starts `save.level`, resumes `save.session` if it fits. Saves (debounced) after every move, undo and restart; on win it records progress and flushes at once. Pending saves are also flushed on `visibilitychange → hidden` and `pagehide` (iOS can kill a background app inside the 200 ms window). First launch (or unreadable save) calls `navigator.storage.persist()`.
+- **Game screen**: now takes a `Session` plus hooks (`onChange`, `onWin`, `onNext`). The placeholder "Great Job!!" card's button is now **Next Level**. A resumed level shows Little Lukas's (jar's) fill.
+- **Tests** (54 total, ~0.5 s): `tests/generator.test.ts` (rng, difficulty table, solver on tutorial/impossible/budget, **levels 2–200 generate, pass every rejection rule, have the right unit counts, are identical when generated twice, and the solver's move list wins when replayed with the real rules**); `tests/save.test.ts` (first launch, round trip with session + undo, corrupt JSON, unknown version, throwing storage, field-by-field fallback, debounce + flush, session resume through JSON with feeds, resume rejection cases, `getLevel` cache).
+
+### Decisions
+- **Solver budget never matters in practice**: with 2 empty bottles these layouts are easy. Measured over levels 2–2000: the solver never rejected a layout, the hardest accepted level needed 104 states (~1 ms), and every level was accepted on attempt 0 or 1 (14 rejects in total, all "solid bottle" or "too few colour changes"). So the 250 ms time limit cannot make a slow phone generate a different level than the tests. If the difficulty is raised later (fewer empties), re-check this.
+- When the fallback ("one fewer sort colour") runs out entirely, the generator returns the tutorial layout with the level's number instead of crashing. Never happens for any tested level.
+- After the fallback, `attempt` restarts at 0 (seeds repeat, but with fewer colours the layouts differ).
+- **Restart clears the undo history** (as in M1), and the saved session with it.
+- **Winning saves immediately**: `level` +1, `stats.levelsCompleted` +1, `session` removed; finishing level 1 also sets `tutorialDone` (no kisses yet: M6). Closing the app while the "Great Job!!" card shows reopens on the next level.
+- Default save: `owned: ['bg-sky', 'classic']`, `equipped: { background: 'bg-sky', colorSet: 'classic' }`, sounds on. The colour set id is the palette id (`'classic'`).
+- A save with an unknown `version` is treated as unreadable (fresh save). Only v1 exists; the next shape change adds a `v1 → v2` step in `migrate()` with a test.
+- No menu yet, so the app opens straight onto the current level (menu is M7). There is no debug level-jump yet (debug mode is not in M2); to test a later level in a desktop browser, edit `level` in the `sipsort.save` localStorage entry and reload.
+
+### Unfinished / notes for the next milestone
+- Nothing from M2's list is left. Verified in the browser at 375×812: won level 1 (tutorial solution) → save went to level 2 with `tutorialDone` → **Next Level** showed Level 2 with 6 bottles; set the save to level 35 (10 bottles, two rows of 5, 8 drink units), made 6 moves including 2 feeds, reloaded: same board, same jar fill, same 6-move undo history; Undo then walked back all 6 moves to the full starting layout. Animation smoothness was again not checkable (background pane).
+- M3 replaces the jar; keep calling `jar.setFill(fillT())` on resume.
+
+### Check on the iPhone (Lukas)
+1. Fully close and reopen the app from the Home Screen (maybe twice) to get the new build. You may land on **Level 1** again (the old build had no saving).
+2. Win level 1 (one way: 1→4, feed 2, feed 1, 3→1, feed 3, 3→4, 2→1, 2→4, 3→1). Tap **Next Level**: it should show **Level 2** right away, with 6 bottles.
+3. Play a few levels. Each win should go to a new, different level. All levels should be solvable.
+4. In the middle of a level, make a few moves (include feeding the jar), then swipe the app away in the app switcher. Reopen it: same level, same bottles, same jar fill. Tap **Undo** a few times: it should undo the moves you made before closing.
+5. Win a level and, while "Great Job!!" is showing, close the app. Reopen: you should be on the next level.
+6. **Restart** still resets the level to the same starting layout.
+
 
 ## M1 — Rules and a playable board
 

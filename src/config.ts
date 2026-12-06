@@ -6,7 +6,7 @@ export const PLAYER_NAME = 'Vicky';
 export const MASCOT_NAME = 'Little Lukas';
 
 /** Shown in Settings so Lukas can tell which build a phone has. */
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.2.0';
 
 /** Units a bottle holds (§3.1). */
 export const CAPACITY = 4;
@@ -27,6 +27,50 @@ export const TUTORIAL_LEVEL: LevelDef = {
   drinkColor: D,
   drinkUnits: 4,
 };
+
+/** Seed for every generated level: level n's layout depends only on n and this (§4.2). */
+export const SEED_BASE = 0x5d1a5017;
+
+/** Number of colour slots in every palette (§8.2). */
+export const PALETTE_SIZE = 10;
+
+export interface DifficultyRow {
+  /** First level this row applies to (it runs until the next row's minLevel). */
+  minLevel: number;
+  sortColours: number;
+  /** 4 or 8. */
+  drinkUnits: number;
+  emptyBottles: number;
+}
+
+/**
+ * Difficulty table (§4.1). Level 1 is the fixed tutorial layout and does not use its row.
+ * Total bottles = sortColours + drinkUnits / 4 + emptyBottles (never more than 12).
+ */
+export const DIFFICULTY: readonly DifficultyRow[] = [
+  { minLevel: 1, sortColours: 2, drinkUnits: 4, emptyBottles: 2 }, //  5 bottles (tutorial)
+  { minLevel: 2, sortColours: 3, drinkUnits: 4, emptyBottles: 2 }, //  6
+  { minLevel: 6, sortColours: 4, drinkUnits: 4, emptyBottles: 2 }, //  7
+  { minLevel: 16, sortColours: 5, drinkUnits: 4, emptyBottles: 2 }, //  8
+  { minLevel: 31, sortColours: 6, drinkUnits: 8, emptyBottles: 2 }, // 10
+  { minLevel: 51, sortColours: 7, drinkUnits: 8, emptyBottles: 2 }, // 11
+  { minLevel: 81, sortColours: 8, drinkUnits: 8, emptyBottles: 2 }, // 12
+];
+
+/** Generator (§4.2): attempts per row before dropping one sort colour. */
+export const GEN_MAX_ATTEMPTS = 50;
+
+/** Solver budget per attempt (§4.3). Over budget counts as unsolvable. */
+export const SOLVER_MAX_STATES = 150_000;
+export const SOLVER_MAX_MS = 250;
+
+/** Delay before the next level is generated in the background (§4.2). */
+export const PREGEN_DELAY_MS = 500;
+
+/** Save (§9). */
+export const SAVE_KEY = 'sipsort.save';
+export const SAVE_DEBOUNCE_MS = 200;
+export const DEFAULT_BACKGROUND = 'bg-sky';
 
 /** Layout (§6.2). */
 export const LAYOUT = {

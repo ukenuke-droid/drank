@@ -2,15 +2,23 @@
 // The view never changes level state itself: it goes through Session → core/rules.ts.
 import { ANIM, DEFAULT_COLOR_SET } from '../../config';
 import { canFeed, canPour, canSelect, isComplete, topColor } from '../../core/rules';
-import type { LevelDef } from '../../core/types';
 import { getPalette } from '../../data/palettes';
-import { Session } from '../../state/session';
+import type { Session } from '../../state/session';
 import { Board } from '../board';
 import { PlaceholderJar } from '../mascot/mascot';
 
-export function createGameScreen(def: LevelDef): HTMLElement {
+export interface GameHooks {
+  /** After every move, undo and restart (the caller saves). */
+  onChange(session: Session): void;
+  /** The level was just won (the caller records progress and saves). */
+  onWin(session: Session): void;
+  /** "Next Level" was tapped on the win card. */
+  onNext(): void;
+}
+
+export function createGameScreen(session: Session, hooks: GameHooks): HTMLElement {
   const palette = getPalette(DEFAULT_COLOR_SET);
-  const session = new Session(def);
+  const def = session.def;
   const hex = (c: number) => palette.colors[c]?.hex ?? '#999';
 
   const root = document.createElement('main');
@@ -31,7 +39,7 @@ export function createGameScreen(def: LevelDef): HTMLElement {
     <div class="win" hidden>
       <div class="win__card">
         <p class="win__title">Great Job!!</p>
-        <button class="btn btn--primary" data-action="again" type="button">Play again</button>
+        <button class="btn btn--primary" data-action="next" type="button">Next Level</button>
       </div>
     </div>`;
 
@@ -47,10 +55,12 @@ export function createGameScreen(def: LevelDef): HTMLElement {
   boardZone.append(board.el);
   board.render(session.state);
 
+  const fillT = () => session.state.drunk / def.drinkUnits;
+  // A resumed level may already have water in Little Lukas.
+  if (session.state.drunk > 0) jar.setFill(fillT());
+
   let selected: number | null = null;
   let busy = false;
-
-  const fillT = () => session.state.drunk / def.drinkUnits;
 
   function deselect(): void {
     if (selected === null) return;
@@ -61,6 +71,7 @@ export function createGameScreen(def: LevelDef): HTMLElement {
   function checkWin(): void {
     if (!session.won) return;
     busy = true;
+    hooks.onWin(session);
     // Placeholder win screen; the full celebration (§6.4) comes in M6.
     setTimeout(() => {
       winEl.hidden = false;
@@ -72,6 +83,7 @@ export function createGameScreen(def: LevelDef): HTMLElement {
     const color = hex(topColor(session.state.bottles[from])!);
     const result = session.pour(from, to);
     if (!result) return;
+    hooks.onChange(session);
     // The move is committed; the board still shows the old contents until the stream starts.
     const after = session.state;
     busy = true;
@@ -102,6 +114,7 @@ export function createGameScreen(def: LevelDef): HTMLElement {
   async function doFeed(from: number): Promise<void> {
     const result = session.feed(from);
     if (!result) return;
+    hooks.onChange(session);
     busy = true;
     selected = null;
     await board.pourTo(
@@ -158,6 +171,7 @@ export function createGameScreen(def: LevelDef): HTMLElement {
     deselect();
     const move = session.undo();
     if (!move) return;
+    hooks.onChange(session);
     board.render(session.state);
     if (move.to === 'guy') jar.setFill(fillT());
   }
@@ -165,6 +179,7 @@ export function createGameScreen(def: LevelDef): HTMLElement {
   function restart(): void {
     deselect();
     session.restart();
+    hooks.onChange(session);
     board.render(session.state);
     jar.setFill(0);
   }
@@ -172,10 +187,8 @@ export function createGameScreen(def: LevelDef): HTMLElement {
   root.addEventListener('pointerdown', (e) => {
     const t = e.target as Element;
     const action = t.closest<HTMLElement>('[data-action]')?.dataset.action;
-    if (action === 'again') {
-      winEl.hidden = true;
-      restart();
-      busy = false;
+    if (action === 'next') {
+      if (!winEl.hidden) hooks.onNext();
       return;
     }
     if (busy) return;
