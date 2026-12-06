@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dev-dist/
+*.local
+.DS_Store
+Thumbs.db
+# Raw face photos; processed copies go to src/assets/faces/real/ in a later milestone
+Lukas Faces/
