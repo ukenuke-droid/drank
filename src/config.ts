@@ -6,7 +6,7 @@ export const PLAYER_NAME = 'Vicky';
 export const MASCOT_NAME = 'Little Lukas';
 
 /** Shown in Settings so Lukas can tell which build a phone has. */
-export const APP_VERSION = '0.2.0';
+export const APP_VERSION = '0.3.0';
 
 /** Units a bottle holds (§3.1). */
 export const CAPACITY = 4;
@@ -98,8 +98,63 @@ export const ANIM = {
   completeMs: 300,
   /** Illegal move: target shakes. */
   shakeMs: 200,
-  /** Little Lukas refuses the wrong colour (placeholder jar shake). */
-  refuseMs: 300,
-  /** Belly/jar fill change (with overshoot when growing). */
-  fillMs: 400,
+  /** Little Lukas refuses the wrong colour: small head shake. */
+  refuseMs: 450,
+  /** How long the yuck face stays after a refusal starts. */
+  yuckMs: 900,
 };
+
+/**
+ * Little Lukas's body (§5.1, §5.2). Sizes are in the mascot's 300 × 300 viewBox.
+ * Pairs are [at bellyT 0, at bellyT 1].
+ */
+export const MASCOT = {
+  viewBox: 300,
+  centerX: 150,
+  /** Bottom of the body at bellyT 0. */
+  bodyBottom: 280,
+  /** When full he sits this much lower (§5.2 "Feet"). */
+  sitLowerPx: 6,
+  /** The ground shadow's y. */
+  groundY: 292,
+  bodyW: [110, 190],
+  bodyH: [100, 170],
+  /** Arm angle out from the body, degrees. */
+  armDeg: [20, 60],
+  armLen: 38,
+  /** Shoulders sit this far down the body (fraction of its height). */
+  shoulderAt: 0.34,
+  /** Feet centres, distance from the middle: together → slightly apart. */
+  footOffset: [13, 30],
+  /** The shirt hem starts riding up at this bellyT... */
+  hemStart: 0.5,
+  /** ...and at bellyT 1 shows this fraction of the belly (measured at the middle). */
+  hemShowAtFull: 0.3,
+  /** How much higher the hem is at the sides than in the middle (fraction of body height). */
+  hemCurve: 0.12,
+  /** Belly button height above the body's bottom (fraction of body height). */
+  buttonAt: 0.1,
+  /** From here the innie becomes an outie (§5.2). */
+  outieFrom: 0.85,
+  outieR: [5, 8],
+  blushOpacity: [0.4, 0.8],
+  /** Head radius. The head is about 45% of his height (measured at bellyT 0.5). */
+  headR: 50,
+  /** How far the head overlaps the top of the body. */
+  headOverlap: 20,
+  /** Belly spring when he drinks: underdamped, so it overshoots a little. */
+  spring: { stiffness: 120, damping: 12 },
+  /** Idle breathing: scaleY 1.00 → 1.02, 3 s loop (§5.1). */
+  breathMs: 3000,
+  breathScale: 0.02,
+  /** Tiny head bob, px. */
+  headBobPx: 1.5,
+  /** Gentle sway while full (off with reduced motion). */
+  swayDeg: 2.5,
+  swayMs: 3600,
+  /** Belly button "boing" when he becomes full. */
+  boingMs: 600,
+  boingAmp: 1.1,
+  /** Refusal head shake amplitude, degrees. */
+  refuseDeg: 10,
+} as const;

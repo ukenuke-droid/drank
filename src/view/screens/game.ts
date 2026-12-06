@@ -5,7 +5,7 @@ import { canFeed, canPour, canSelect, isComplete, topColor } from '../../core/ru
 import { getPalette } from '../../data/palettes';
 import type { Session } from '../../state/session';
 import { Board } from '../board';
-import { PlaceholderJar } from '../mascot/mascot';
+import { Mascot } from '../mascot/mascot';
 
 export interface GameHooks {
   /** After every move, undo and restart (the caller saves). */
@@ -49,15 +49,15 @@ export function createGameScreen(session: Session, hooks: GameHooks): HTMLElemen
   const fx = q<HTMLDivElement>('.fx-layer');
   const winEl = q<HTMLDivElement>('.win');
 
-  const jar = new PlaceholderJar(hex(def.drinkColor));
-  mascotZone.append(jar.el);
+  const mascot = new Mascot(hex(def.drinkColor));
+  mascotZone.append(mascot.el);
   const board = new Board(def, palette, fx);
   boardZone.append(board.el);
   board.render(session.state);
 
   const fillT = () => session.state.drunk / def.drinkUnits;
   // A resumed level may already have water in Little Lukas.
-  if (session.state.drunk > 0) jar.setFill(fillT());
+  if (session.state.drunk > 0) mascot.setFill(fillT(), false);
 
   let selected: number | null = null;
   let busy = false;
@@ -117,9 +117,10 @@ export function createGameScreen(session: Session, hooks: GameHooks): HTMLElemen
     hooks.onChange(session);
     busy = true;
     selected = null;
+    mascot.drinkStart();
     await board.pourTo(
       from,
-      jar.mouthTarget(),
+      mascot.mouthTarget(),
       hex(def.drinkColor),
       result.move.count,
       {
@@ -129,8 +130,9 @@ export function createGameScreen(session: Session, hooks: GameHooks): HTMLElemen
         tiltDeg: ANIM.feedTiltDeg,
         arc: 40,
       },
-      () => jar.setFill(fillT()),
+      () => mascot.setFill(fillT()),
     );
+    mascot.drinkEnd();
     board.renderBottle(from, session.state);
     busy = false;
     checkWin();
@@ -163,7 +165,7 @@ export function createGameScreen(session: Session, hooks: GameHooks): HTMLElemen
       void doFeed(from);
     } else {
       deselect();
-      void jar.refuse();
+      void mascot.refuse();
     }
   }
 
@@ -173,7 +175,7 @@ export function createGameScreen(session: Session, hooks: GameHooks): HTMLElemen
     if (!move) return;
     hooks.onChange(session);
     board.render(session.state);
-    if (move.to === 'guy') jar.setFill(fillT());
+    if (move.to === 'guy') mascot.setFill(fillT());
   }
 
   function restart(): void {
@@ -181,7 +183,7 @@ export function createGameScreen(session: Session, hooks: GameHooks): HTMLElemen
     session.restart();
     hooks.onChange(session);
     board.render(session.state);
-    jar.setFill(0);
+    mascot.setFill(0);
   }
 
   root.addEventListener('pointerdown', (e) => {

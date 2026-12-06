@@ -6,7 +6,46 @@ Updated at the end of every milestone. Read this together with `PROJECT.md`.
 - **Live:** https://ukenuke-droid.github.io/drank/
 - **Deploy:** every push to `main` runs `.github/workflows/deploy.yml` (npm ci → npm test → npm run build → GitHub Pages). Pages source is set to "GitHub Actions".
 
-## Current status: M2 done (pending the iPhone check below). Next: M3.
+## Current status: M3 done (pending the iPhone check below). Next: M4.
+
+## M3 — Little Lukas's body
+
+### What was built
+- **`src/view/mascot/body.ts`**: `bodyGeometry(bellyT)` (pure, tested) turns bellyT into every §5.2 value: body 110×100 → 190×170, arms 20° → 60°, feet together → apart (±13 → ±30), sits 6 px lower when full, shirt hem covers everything until 0.5 then rides up to show the lower 30% of the belly at 1, belly button hidden → innie arc once exposed → outie from 0.85 (radius 5 → 8, with a highlight), blush opacity 0.4 → 0.8. `BodyView` draws feet, arms (with shirt sleeves), body, shirt (drink colour, clipped above a curved hem, darker hem band), exposed belly, belly button and the outline, back to front as §5.1. Also `darken()` and `BODY_COLORS`.
+- **`src/view/mascot/face.ts`**: `PlaceholderFace`, a drawn smiley head (skin, brown hair, white sticker rim, soft shadow) with `setExpression(name)` (all §5.3 names accepted; draws neutral, happy and yuck, the rest fall back as in the §5.3 table) and `setMouthOpen(0..1)` (shut or open "o"). `mouth` = the mouth point, head-local. M4 replaces this class with the photo face; keep that interface.
+- **`src/view/mascot/mascot.ts`**: `Mascot` replaces `PlaceholderJar` with the same role (`el` with `data-mascot`, `setFill(t, animate)`, `refuse()`, `mouthTarget()`), plus `drinkStart()` / `drinkEnd()`, `setShirtColor(hex)`, `bellyT`, and `slots` = `{ face, neck, glasses, hat }` anchor groups for M4/M7 (face: head-local, centre 0,0, radius `MASCOT.headR`; glasses: origin on the eye line; hat: origin at the top of the head; neck: under the chin on the body's centre line). Head parts order: face → blush → glasses → hat; the neck slot sits between the body and the head.
+- **One animation loop** per mascot (requestAnimationFrame) drives everything: the belly spring, idle breathing (torso scaleY 1.00 → 1.02, 3 s loop, from the ground up; the head rides on top), a tiny head bob (1.5 px), the refusal head shake (pivots under the chin, 450 ms), the belly button **boing** (scale peaks ~1.5× then settles, 600 ms) and the gentle sway while full (±2.5°, 3.6 s, eases in). The loop stops when the game screen is removed.
+- **Feed** (game.ts): `drinkStart()` before the bottle arcs up (happy face, mouth held open), the belly grows when the stream starts, `drinkEnd()` when the bottle has returned. The bottle's mouth now sits just above his mouth, tilted 70°, so the short stream lands in his open mouth.
+- **Refusal**: yuck face (squinty `><` eyes, wavy mouth) for 900 ms and the head shake; the bottle is deselected (as before).
+- **`src/view/anim.ts`**: `Spring` (fixed 1/240 s sub-steps, so it is frame-rate independent), `criticalDamping`, `clamp`, `lerp`, `progress`.
+- **`src/config.ts`**: `MASCOT` holds every body number (the §5.2 table as `[at 0, at 1]` pairs, spring, breathing, bob, sway, boing, head shake). `ANIM.fillMs` is gone (the spring replaces it); `ANIM.refuseMs` 450, `ANIM.yuckMs` 900. `APP_VERSION` → **0.3.0**.
+- **Tests**: `tests/mascot.test.ts` (9): the §5.2 table at 0 and 1, hem coverage/ride-up, belly button states and radius, smooth growth that stays inside the 300×300 box even with spring overshoot, head ≈ 45% of height, spring overshoot when growing / none when shrinking / frame-rate independence, `darken`. 63 tests total.
+
+### Decisions
+- **Spring**: stiffness 120, damping 12 when growing (overshoots ~12%, settles in ~0.75 s); **critically damped when shrinking**, so undo and restart shrink plainly with no bounce (§3.5). Body sizes and arm angle follow the overshoot (up to bellyT 1.2); hem, button, feet, blush and "sits lower" stay inside 0..1.
+- **Head size**: radius 50 (100 px with a 6 px sticker rim), overlapping the body by 20. "About 45% of his height" is measured at half full (46%); it is ~52% when empty and ~40% when full, because the body grows and the head doesn't.
+- **Belly button height**: 10% of the body height above its bottom, so the innie is visible at fill 0.75 (the hem has to clear it first). On 4-unit levels you see hidden (0.5) → innie (0.75) → outie (1); on 8-unit levels innie at 0.75 and outie at 0.875 and 1.
+- **Boing** fires once when the fill becomes 1 (when the spring reaches 0.97), not on resume/redraw at full. **Sway** runs whenever the fill is 1 (also after resume) and is off with `prefers-reduced-motion`.
+- The belly growth updates SVG shape attributes (ellipse sizes, clip paths) each frame while the spring moves, not CSS transforms: scaling would also stretch the outline, the belly button and the face. Breathing, bob, sway and shake are `transform` attributes on wrapper groups. Only ~20 attributes per frame; check smoothness on the phone.
+- Hit area is still the whole mascot SVG square (same as the jar).
+- Colours (skin `#F8CDAA`, ink `#4A3A50`, shoes) are in `body.ts` (`BODY_COLORS`), not `config.ts`.
+- The placeholder expressions are drawn now only because §3.3 (yuck on refusal) and §6.3 (mouth held open) need them; speech, blips and the mouth flap are still M4.
+
+### Unfinished / notes for the next milestone
+- Nothing from M3's list is left. Verified in the browser at 390×844: level 1 fed 0 → 0.5 → 0.75 → 1 by tapping (shirt rides up, innie at 0.75, outie at full, nothing clipped); level 35 (8 units) resumed at 7/8 and fed to 8/8 by tapping, refusal shows yuck + shake and deselects; undo shrinks back. A contact sheet of every ⅛ step plus the overshoot peak looked right. The pane was in the background (rAF ~2 fps), so I checked timing by driving a mascot with a fake 60 fps clock: growth overshoot 1.06 at full, boing peak 1.48×, undo no overshoot. **Real smoothness still needs the phone.**
+- M4: put the photo face into `slots.face` (head-local, centre 0,0, radius 50) or replace `PlaceholderFace` behind the same interface; `setMouthOpen` already exists for the flap, and `drinkStart`/`drinkEnd` set it. The blush is drawn by `mascot.ts` above the face, opacity from bellyT (§5.1/§5.2).
+- M5 poke squash: apply it to the `mascot__torso` group (or add a wrapper); `Mascot.render` owns that group's `transform` for breathing, so combine them there.
+- M6 happy wobble: same loop (add an envelope like the head shake).
+
+### Check on the iPhone (Lukas)
+1. Close and reopen the app from the Home Screen (maybe twice) to get v0.3.0. Little Lukas is now a little round guy in a shirt of the level's drink colour, with a placeholder cartoon face (your real face comes in M4).
+2. Watch him for a few seconds: he should breathe gently and his head should bob a tiny bit.
+3. Pick up a bottle with his shirt colour on top and tap him: the bottle swings to his mouth, his mouth opens, and his belly grows with a little springy bounce.
+4. Keep feeding him: from halfway full his shirt starts riding up and his tummy peeks out; near full a small belly button shows and pops out with a "boing" when he is completely full. When full he sways gently side to side.
+5. Tap **Undo** after a feed: he shrinks back smoothly with no bounce.
+6. Offer him a wrong colour: squinty face and a little head shake, and the bottle drops back.
+7. Watch for: stutter while he grows, anything cut off at the top/bottom/sides when full (especially on levels 31+ with two rows of bottles), and whether he looks cute enough.
+
 
 ## M2 — Endless levels and saving
 
