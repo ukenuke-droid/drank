@@ -1,11 +1,12 @@
 // Little Lukas: body + head + cosmetic slots, driven by one animation loop (§5.1, §5.2).
 // Role for the game screen: `el` (hit target, `data-mascot`), setFill, refuse, mouthTarget,
-// drinkStart / drinkEnd.
-import { ANIM, MASCOT, MASCOT_NAME } from '../../config';
+// drinkStart / drinkEnd; for speech (M4): express, flap, headBox.
+import { ANIM, MASCOT, MASCOT_NAME, SPEECH } from '../../config';
+import { FACE_ANCHORS } from '../../data/faces';
 import { criticalDamping, Spring } from '../anim';
 import type { PourTarget } from '../board';
 import { bodyGeometry, BodyView, type BodyGeometry } from './body';
-import { PlaceholderFace, type Expression } from './face';
+import { Face, type Expression } from './face';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const TAU = Math.PI * 2;
@@ -18,13 +19,13 @@ function g(cls: string): SVGGElement {
 }
 
 export interface MascotSlots {
-  /** Head-local, centre (0, 0): the face (placeholder now, photo in M4). */
+  /** Head-local, centre (0, 0): the photo face (see face.ts / data/faces.ts FACE_BOX). */
   face: SVGGElement;
   /** Under the chin, on the body's centre line (bow tie, scarf). */
   neck: SVGGElement;
-  /** Head-local, origin on the eye line. */
+  /** Head-local, origin on the photo's eye line (FACE_ANCHORS.eyeY). */
   glasses: SVGGElement;
-  /** Head-local, origin at the top of the head. */
+  /** Head-local, origin at the top of the photo head (FACE_ANCHORS.topY). */
   hat: SVGGElement;
 }
 
@@ -34,12 +35,11 @@ export class Mascot {
   readonly slots: MascotSlots;
 
   private readonly body: BodyView;
-  private readonly face: PlaceholderFace;
+  private readonly face: Face;
   private readonly sway: SVGGElement;
   private readonly torso: SVGGElement;
   private readonly neckPos: SVGGElement;
   private readonly headPos: SVGGElement;
-  private readonly blush: SVGGElement;
   private readonly spring = new Spring(0, MASCOT.spring);
   private readonly reducedMotion: boolean;
 
@@ -56,6 +56,8 @@ export class Mascot {
   private expression: Expression = 'neutral';
   private drinking = false;
   private faceTimer = 0;
+  /** Mouth sync: last letter time (mouthOpen jumps to 1 and eases back to 0). */
+  private flapAt = -Infinity;
 
   constructor(color: string) {
     const uid = `mascot${nextUid++}`;
@@ -72,7 +74,7 @@ export class Mascot {
     // Back to front (§5.1): feet, arms, body with shirt, exposed belly, belly button,
     // neck cosmetic, head, glasses cosmetic, hat cosmetic.
     this.body = new BodyView(uid, color);
-    this.face = new PlaceholderFace();
+    this.face = new Face();
     this.sway = g('mascot__sway');
     this.torso = g('mascot__torso');
     this.torso.append(this.body.torso);
@@ -83,15 +85,12 @@ export class Mascot {
     this.headPos = g('mascot__head-pos');
     const faceSlot = g('slot slot--face');
     faceSlot.append(this.face.el);
-    this.blush = g('mascot__blush');
-    this.blush.innerHTML = `
-      <ellipse cx="-31" cy="13" rx="9.5" ry="6.5" fill="#F27DB5"/>
-      <ellipse cx="31" cy="13" rx="9.5" ry="6.5" fill="#F27DB5"/>`;
+    // The cheek blush is part of the face (it rides on the mouth flap's top piece).
     const glasses = g('slot slot--glasses');
-    glasses.setAttribute('transform', 'translate(0 0)');
+    glasses.setAttribute('transform', `translate(0 ${this.face.toHead(0.5, FACE_ANCHORS.eyeY).y})`);
     const hat = g('slot slot--hat');
-    hat.setAttribute('transform', `translate(0 ${-MASCOT.headR})`);
-    this.headPos.append(faceSlot, this.blush, glasses, hat);
+    hat.setAttribute('transform', `translate(0 ${this.face.toHead(0.5, FACE_ANCHORS.topY).y})`);
+    this.headPos.append(faceSlot, glasses, hat);
 
     this.sway.append(this.body.feet, this.torso, this.neckPos, this.headPos);
     this.el.append(this.body.shadow, this.sway);
@@ -132,17 +131,41 @@ export class Mascot {
     this.body.setColor(hex);
   }
 
+  /** Resolves once every face is loaded and baked. */
+  get ready(): Promise<void> {
+    return this.face.ready;
+  }
+
   /** A bottle is on its way to his mouth: happy face, mouth held open. */
   drinkStart(): void {
     this.drinking = true;
     this.setFace('happy');
-    this.face.setMouthOpen(1);
+    this.ensureLoop();
   }
 
   drinkEnd(): void {
     this.drinking = false;
-    this.face.setMouthOpen(0);
     this.setFace('neutral');
+  }
+
+  /** Show an expression for a while (then back to neutral, or happy while drinking). */
+  express(e: Expression, holdMs: number): void {
+    this.setFace(e, holdMs);
+  }
+
+  /** Mouth sync (§5.5): open the mouth fully; it eases shut over SPEECH.flapCloseMs. */
+  flap(): void {
+    this.flapAt = performance.now();
+    this.ensureLoop();
+  }
+
+  /** The head's box in screen coordinates (for the speech bubble). */
+  headBox(): DOMRect {
+    const tl = this.face.toHead(FACE_ANCHORS.headLeft, FACE_ANCHORS.topY);
+    const br = this.face.toHead(1 - FACE_ANCHORS.headLeft, FACE_ANCHORS.chinY);
+    const a = this.toScreen(this.geo.headCx + tl.x, this.geo.headCy + tl.y);
+    const b = this.toScreen(this.geo.headCx + br.x, this.geo.headCy + br.y);
+    return new DOMRect(a.x, a.y, b.x - a.x, b.y - a.y);
   }
 
   /** Wrong colour (§3.3): yuck face and a small head shake. */
@@ -153,17 +176,22 @@ export class Mascot {
     return new Promise((res) => setTimeout(res, ANIM.refuseMs));
   }
 
-  /** Where a bottle should pour into him (screen coordinates). */
-  mouthTarget(): PourTarget {
+  /** viewBox units → screen coordinates (ignores the small idle transforms). */
+  private toScreen(x: number, y: number): { x: number; y: number; s: number } {
     // The viewBox is fitted (meet) and centred inside the element box.
     const r = this.el.getBoundingClientRect();
     const vb = MASCOT.viewBox;
     const s = Math.min(r.width, r.height) / vb;
     const ox = r.x + (r.width - vb * s) / 2;
     const oy = r.y + (r.height - vb * s) / 2;
-    const mx = this.geo.headCx + this.face.mouth.x;
-    const my = this.geo.headCy + this.face.mouth.y;
-    return { x: ox + mx * s, mouthY: oy + (my - 16) * s, landY: oy + (my + 2) * s };
+    return { x: ox + x * s, y: oy + y * s, s };
+  }
+
+  /** Where a bottle should pour into him (screen coordinates). */
+  mouthTarget(): PourTarget {
+    const m = this.face.mouth;
+    const p = this.toScreen(this.geo.headCx + m.x, this.geo.headCy + m.y);
+    return { x: p.x, mouthY: p.y - 16 * p.s, landY: p.y + 2 * p.s };
   }
 
   private setFace(e: Expression, holdMs = 0): void {
@@ -212,11 +240,16 @@ export class Mascot {
     if (this.dirty || boinging || bp < 1.2) {
       this.geo = bodyGeometry(this.spring.value);
       this.body.update(this.geo, buttonScale);
-      this.blush.setAttribute('opacity', this.geo.blush.toFixed(2));
+      this.face.setBlush(this.geo.blush);
       this.dirty = false;
     }
     const geo = this.geo;
     const gy = M.groundY;
+
+    // Mouth: held open while drinking; otherwise each letter flaps it (§5.5 mouth sync).
+    const fp = (now - this.flapAt) / SPEECH.flapCloseMs;
+    const flap = fp >= 0 && fp < 1 ? (1 - fp) * (1 - fp) : 0;
+    this.face.setMouthOpen(this.drinking ? 1 : Math.round(flap * 100) / 100);
 
     // Idle breathing: scaleY 1.00 → 1.02 over 3 s, from the ground up.
     const breath = (M.breathScale * (1 - Math.cos((TAU * now) / M.breathMs))) / 2;

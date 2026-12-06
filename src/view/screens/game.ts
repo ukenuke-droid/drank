@@ -1,11 +1,12 @@
 // Game screen (§6.2): HUD, mascot zone, board zone, Undo / Restart.
 // The view never changes level state itself: it goes through Session → core/rules.ts.
-import { ANIM, DEFAULT_COLOR_SET } from '../../config';
+import { ANIM, DEFAULT_COLOR_SET, PLAYER_NAME, SPEECH } from '../../config';
 import { canFeed, canPour, canSelect, isComplete, topColor } from '../../core/rules';
 import { getPalette } from '../../data/palettes';
 import type { Session } from '../../state/session';
 import { Board } from '../board';
 import { Mascot } from '../mascot/mascot';
+import { Speech, type Tokens } from '../speech';
 
 export interface GameHooks {
   /** After every move, undo and restart (the caller saves). */
@@ -14,6 +15,8 @@ export interface GameHooks {
   onWin(session: Session): void;
   /** "Next Level" was tapped on the win card. */
   onNext(): void;
+  /** Voice blips switch (Settings). */
+  blips(): boolean;
 }
 
 export function createGameScreen(session: Session, hooks: GameHooks): HTMLElement {
@@ -58,6 +61,16 @@ export function createGameScreen(session: Session, hooks: GameHooks): HTMLElemen
   const fillT = () => session.state.drunk / def.drinkUnits;
   // A resumed level may already have water in Little Lukas.
   if (session.state.drunk > 0) mascot.setFill(fillT(), false);
+
+  // Speech (§5.5). Wired in M4: levelStart, drink, wrongColor, bottleDone, almostFull, full.
+  const speech = new Speech(mascotZone, mascot, { blips: hooks.blips });
+  const tokens: Tokens = {
+    name: PLAYER_NAME,
+    color: palette.colors[def.drinkColor]?.name ?? 'water',
+  };
+  /** almostFull fires once per level, the first time the fill reaches 3/4. */
+  let almostFullSaid = fillT() >= SPEECH.almostFullAt;
+  setTimeout(() => speech.trigger('levelStart', tokens), SPEECH.levelStartDelayMs);
 
   let selected: number | null = null;
   let busy = false;
@@ -107,7 +120,10 @@ export function createGameScreen(session: Session, hooks: GameHooks): HTMLElemen
     );
     board.renderBottle(from, session.state);
     busy = false;
-    if (isComplete(session.state.bottles[to], def)) board.playComplete(to);
+    if (isComplete(session.state.bottles[to], def)) {
+      board.playComplete(to);
+      if (!session.won) speech.trigger('bottleDone', tokens);
+    }
     checkWin();
   }
 
@@ -135,7 +151,22 @@ export function createGameScreen(session: Session, hooks: GameHooks): HTMLElemen
     mascot.drinkEnd();
     board.renderBottle(from, session.state);
     busy = false;
+    afterDrink();
     checkWin();
+  }
+
+  /** One line per feed: full beats almostFull beats drink. */
+  function afterDrink(): void {
+    const t = fillT();
+    if (t >= 1) {
+      almostFullSaid = true;
+      if (!session.won) speech.trigger('full', tokens);
+    } else if (!almostFullSaid && t >= SPEECH.almostFullAt) {
+      almostFullSaid = true;
+      speech.trigger('almostFull', tokens);
+    } else {
+      speech.trigger('drink', tokens);
+    }
   }
 
   function tapBottle(i: number): void {
@@ -166,6 +197,7 @@ export function createGameScreen(session: Session, hooks: GameHooks): HTMLElemen
     } else {
       deselect();
       void mascot.refuse();
+      speech.trigger('wrongColor', tokens);
     }
   }
 
@@ -181,6 +213,7 @@ export function createGameScreen(session: Session, hooks: GameHooks): HTMLElemen
   function restart(): void {
     deselect();
     session.restart();
+    almostFullSaid = false;
     hooks.onChange(session);
     board.render(session.state);
     mascot.setFill(0);

@@ -1,12 +1,14 @@
 // Every tunable number and name lives here (PROJECT.md §11).
 import type { LevelDef } from './core/types';
+import type { Expression } from './data/faces';
+import type { Trigger } from './data/phrases';
 
 export const APP_NAME = 'Drank';
 export const PLAYER_NAME = 'Vicky';
 export const MASCOT_NAME = 'Little Lukas';
 
 /** Shown in Settings so Lukas can tell which build a phone has. */
-export const APP_VERSION = '0.3.0';
+export const APP_VERSION = '0.4.0';
 
 /** Units a bottle holds (§3.1). */
 export const CAPACITY = 4;
@@ -158,3 +160,83 @@ export const MASCOT = {
   /** Refusal head shake amplitude, degrees. */
   refuseDeg: 10,
 } as const;
+
+/** Photo face look (§5.1). Sizes in the mascot's viewBox units unless noted. */
+export const FACE_LOOK = {
+  /** White "sticker" outline around the head, baked once per face at load. */
+  outline: 6,
+  /** Soft drop shadow under the sticker. */
+  shadowBlur: 5,
+  shadowY: 3,
+  shadowColor: 'rgba(58, 46, 63, 0.28)',
+  /** Mouth interior colours (behind the flap). */
+  mouthColor: '#5E1A2A',
+  tongueColor: '#E07A8A',
+  /** Cheek blush colour; its opacity follows bellyT (§5.2). */
+  blushColor: '#FF6FA0',
+};
+
+/** Speech (§5.5). */
+export const SPEECH = {
+  /** Typewriter speed, characters per second. */
+  cps: 28,
+  /** Extra pause after . , ! ? */
+  punctuationPauseMs: 200,
+  /** The bubble stays this long after the text finishes, then fades. */
+  holdMs: 1800,
+  fadeMs: 250,
+  /** At least this long between non-tutorial lines (measured from the start of the last one). */
+  cooldownMs: 6000,
+  maxChars: 60,
+  /** Narrowest the bubble gets (CSS px). */
+  minBubblePx: 140,
+  /** Mouth sync: mouthOpen jumps to 1 on each letter and eases back to 0 over this long. */
+  flapCloseMs: 70,
+  /** levelStart is said this long after the level appears. */
+  levelStartDelayMs: 600,
+  /** almostFull fires when the fill first reaches this. */
+  almostFullAt: 0.75,
+};
+
+/** Voice blips (§5.5): one per letter. */
+export const BLIP = {
+  durationMs: 55,
+  attackMs: 5,
+  gain: 0.12,
+  baseHz: 440,
+  /** charCode % 8 picks the semitone step. */
+  semitones: [0, 2, 4, 5, 7, 9, 11, 12],
+  /** ± random detune, as a fraction. */
+  jitter: 0.03,
+};
+
+/**
+ * Speech triggers (§5.5 table): chance (0..1), the face shown while he says it, and the
+ * priority ('event' lines replace idle ones; tutorial lines beat both). The lines
+ * themselves are in data/phrases.ts. M4 wires levelStart, drink, wrongColor, bottleDone,
+ * almostFull and full; the rest come with their screens (M5–M7).
+ * Special cases kept by the callers: poke is 100% for the first poke each level; idle and
+ * sleepy fire once per level.
+ */
+export const SPEECH_TRIGGERS: Record<
+  Trigger,
+  { chance: number; face: Expression; priority: 'event' | 'idle' }
+> = {
+  menuGreet: { chance: 1, face: 'happy', priority: 'event' },
+  levelStart: { chance: 1, face: 'happy', priority: 'event' },
+  drink: { chance: 0.4, face: 'happy', priority: 'event' },
+  wrongColor: { chance: 1, face: 'yuck', priority: 'event' },
+  bottleDone: { chance: 0.35, face: 'happy', priority: 'event' },
+  almostFull: { chance: 1, face: 'happy', priority: 'event' },
+  full: { chance: 1, face: 'excited', priority: 'event' },
+  stuck: { chance: 1, face: 'worried', priority: 'event' },
+  idle: { chance: 1, face: 'neutral', priority: 'idle' },
+  sleepy: { chance: 1, face: 'sleepy', priority: 'idle' },
+  poke: { chance: 0.6, face: 'giggle', priority: 'event' },
+  pokeFull: { chance: 0.6, face: 'giggle', priority: 'event' },
+  pokeSpam: { chance: 1, face: 'giggle', priority: 'event' },
+  win: { chance: 1, face: 'excited', priority: 'event' },
+  storeOpen: { chance: 1, face: 'happy', priority: 'event' },
+  storeBuy: { chance: 1, face: 'excited', priority: 'event' },
+  storeBroke: { chance: 1, face: 'worried', priority: 'event' },
+};

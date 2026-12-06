@@ -1,14 +1,20 @@
 // Boot + screen manager. M2: endless levels with saving and resume (no menu yet; that is M7).
 import './styles/main.css';
 import { registerSW } from 'virtual:pwa-register';
+import { installAudioUnlock } from './audio/audio';
 import { PREGEN_DELAY_MS } from './config';
 import { loadSave, requestPersistentStorage, Saver } from './state/save';
 import { getLevel, pregenerateLevel, Session } from './state/session';
+import { preloadFaces } from './view/mascot/faceArt';
 import { createGameScreen } from './view/screens/game';
 
 function boot(): void {
   const app = document.getElementById('app');
   if (!app) return;
+
+  // Load and bake Little Lukas's faces straight away; create/resume audio on the first touch.
+  void preloadFaces();
+  installAudioUnlock();
 
   const { save, fresh } = loadSave();
   const saver = new Saver();
@@ -44,6 +50,7 @@ function boot(): void {
           saver.flush();
         },
         onNext: startLevel,
+        blips: () => save.settings.blips,
       }),
     );
 
@@ -56,6 +63,11 @@ function boot(): void {
   // Stop iOS double-tap / pinch zoom gestures that slip past touch-action.
   document.addEventListener('gesturestart', (e) => e.preventDefault());
   document.addEventListener('dblclick', (e) => e.preventDefault());
+
+  // Dev tools (Face Tuner) only with ?debug=1; loaded separately so normal play never pulls them in.
+  if (new URLSearchParams(location.search).get('debug') === '1') {
+    void import('./dev/debug').then((m) => m.installDebug());
+  }
 
   // Service worker: precaches everything for offline play.
   // registerType is 'prompt'; the "Update ready" toast is added in M8.

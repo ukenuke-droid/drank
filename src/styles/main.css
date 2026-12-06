@@ -97,6 +97,7 @@ canvas {
 }
 
 .mascot-zone {
+  position: relative;
   flex: 34 1 0;
   min-height: 0;
   display: flex;
@@ -230,4 +231,146 @@ canvas {
   margin: 0;
   font-size: 40px;
   font-weight: 900;
+}
+
+/* --- Speech bubble (§5.5) --- */
+
+.speech {
+  position: absolute;
+  z-index: 3;
+  width: max-content;
+  padding: 9px 13px 10px;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 3px 0 rgba(58, 46, 63, 0.12), 0 6px 18px rgba(58, 46, 63, 0.12);
+  font-size: 15px;
+  font-weight: 750;
+  line-height: 1.25;
+  color: var(--ink);
+  transition: opacity 250ms ease;
+  cursor: pointer;
+}
+
+.speech[hidden] {
+  display: none;
+}
+
+.speech.is-fading {
+  opacity: 0;
+}
+
+/* Tail pointing at Little Lukas. */
+.speech::before {
+  content: '';
+  position: absolute;
+  top: 16px;
+  left: -9px;
+  border-style: solid;
+  border-width: 8px 12px 8px 0;
+  border-color: transparent #ffffff transparent transparent;
+}
+
+.speech__text {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+/* The rest of the line takes its space from the start, so the bubble doesn't grow while typing. */
+.speech__rest {
+  visibility: hidden;
+}
+
+/* --- Debug (?debug=1 only) --- */
+
+.debug-btn {
+  position: fixed;
+  left: calc(8px + var(--safe-left));
+  bottom: calc(8px + var(--safe-bottom));
+  z-index: 40;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(58, 46, 63, 0.75);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tuner {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow-y: auto;
+  padding: calc(8px + var(--safe-top)) 12px calc(12px + var(--safe-bottom));
+  background: #f4f1f6;
+  font-size: 14px;
+  touch-action: pan-y;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.tuner button {
+  padding: 6px 10px;
+  border: 1px solid #d5cbd9;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+}
+
+.tuner button.is-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.tuner__bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 18px;
+}
+
+.tuner__faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.tuner__file,
+.tuner__help {
+  margin: 6px 0;
+}
+
+.tuner__stage {
+  display: flex;
+  justify-content: center;
+  background: linear-gradient(180deg, #cfe8ff 0%, #fde1ee 100%);
+  border-radius: 12px;
+}
+
+.tuner__svg {
+  width: min(100%, 52vh);
+  aspect-ratio: 1;
+  touch-action: none;
+}
+
+.tuner__svg [data-h] {
+  cursor: grab;
+}
+
+.tuner__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+
+.tuner__out {
+  width: 100%;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
 }
